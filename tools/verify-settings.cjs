@@ -118,5 +118,34 @@ check('dictionary registered under settings ns', dictionaries.some(x => x.ns ===
 const dict = dictionaries.find(x => x.ns === 'dsh-sea-explore-settings')
 check('dictionary carries zh strings', dict && dict.dict.zh && dict.dict.zh.liquidGlassStrength === '折射强度')
 
+// ---- 自定义背景图片 ----
+check('background section id consistent with icon id',
+  (code.match(/id: BG_SETTINGS_ID/g) || []).length >= 2)
+check('background page component', code.includes('function BackgroundSettings('))
+check('background svg icon component', code.includes('function BackgroundSectionIcon('))
+check('background layer id', code.includes("BG_LAYER_ID = 'dsh-sea-explore-bg'"))
+for (const key of ['enabled', 'data', 'url', 'fit', 'opacity']) {
+  check('background storage ' + key, code.includes("dsh_sea_explore_bg_" + key))
+}
+check('background i18n zh', code.includes("background: '背景图片'") && code.includes("bgEnabled: '启用背景图片'"))
+check('background applies live', code.includes('bgApply(next)'))
+check('background writes storage', code.includes('bgWrite(next)'))
+check('easyrewrite bubble shares user bubble glass fill',
+  code.includes('[data-message-bubble][data-shino-glass],')
+    && code.includes('[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {'))
+check('easyrewrite bubble light fill', code.includes('color-mix(in srgb, #7c9fd3 50%, transparent)'))
+check('easyrewrite bubble dark fill', code.includes('color-mix(in srgb, #0660c4 30%, transparent)'))
+
+const bgSection = registered.find(r => r.key === 'settings.section' && r.id === 'dsh-sea-explore-background')
+check('background section registered at runtime', bgSection !== undefined)
+check('background section has child seat', bgSection && !!bgSection.opts.children['dsh-sea-explore-background.item'])
+check('background section label thunk', bgSection && typeof bgSection.opts.label === 'function'
+  && bgSection.opts.label() === 'background')
+const bgIcon = registered.find(r => r.key === 'settings.section.icon' && r.id === 'dsh-sea-explore-background')
+check('background section icon registered at runtime', bgIcon !== undefined)
+check('background layer created at runtime', d.querySelectorAll('#dsh-sea-explore-bg').length === 1)
+check('background layer css inserted at runtime', d.getElementById('dsh-sea-explore-bg-css') !== null)
+check('background dictionary carries zh strings', dict && dict.dict.zh && dict.dict.zh.background === '背景图片')
+
 console.log(bad ? '\n' + bad + ' FAILURES' : '\nALL SETTINGS CHECKS PASS')
 process.exit(bad ? 1 : 0)

@@ -1238,13 +1238,15 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-specific-input-major) 50%, transparent) !important;
       }
 
-      /* 用户消息气泡：半透明底。 */
-      [data-message-bubble][data-shino-glass] {
+      /* 用户消息气泡与 dsh-easyrewrite 的用户信息气泡：同一套半透明底，保持一致。 */
+      [data-message-bubble][data-shino-glass],
+      [data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {
         background: color-mix(in srgb, #7c9fd3 50%, transparent);
         color: #fff;
       }
 
-      body[data-ds-dark-theme] [data-message-bubble][data-shino-glass] {
+      body[data-ds-dark-theme] [data-message-bubble][data-shino-glass],
+      [data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {
         background: color-mix(in srgb, #0660c4 30%, transparent);
         color: #fff;
       }
@@ -1283,7 +1285,6 @@ window.__ModuleLoader__.load({
       [data-changed-files] button[class*="header"]:hover {
         background: color-mix(in srgb, var(--dsw-alias-card-fill-hover) 68%, transparent) !important;
       }
-        
       /* 侧边栏「新会话」按钮。 */
       button[class*="_newSession"] {
         color: #fff;
@@ -1298,6 +1299,7 @@ window.__ModuleLoader__.load({
         background: linear-gradient(to bottom, #9cafd755 10%, #316faf55, #47cbfa55 70%);
         box-shadow: inset 0 -2px 2px #47cbfaaa,inset 0 1px 3px #677fb1;
       }
+
       [data-changed-files][data-shino-glass] [class*="tile"] {
         background: color-mix(in srgb, var(--dsw-alias-card-tile-fill) 60%, transparent) !important;
       }
@@ -1880,6 +1882,27 @@ window.__ModuleLoader__.load({
           liquidGlassJellyDesc: '拖拽时拉伸、松手回弹。',
           liquidGlassReset: '恢复默认',
           liquidGlassUnavailable: '当前显卡偏好为省电，液态玻璃已停用。',
+          background: '背景图片',
+          bgEnabled: '启用背景图片',
+          bgEnabledDesc: '在应用外壳背后铺一张图片，液态玻璃会折射它；图片随设置立即生效。',
+          bgFile: '图片文件',
+          bgFileDesc: '从本地选择图片，以 data URL 保存在当前浏览器；建议小于约 1.5 MB。',
+          bgChoose: '选择图片…',
+          bgUrl: '图片链接',
+          bgUrlDesc: '也可以填入 http(s) 图片地址；填写后优先于上传的图片。',
+          bgUrlPlaceholder: 'https://…（可选）',
+          bgFit: '填充方式',
+          bgFitDesc: '覆盖：铺满并裁切；适应：完整显示；平铺：按原尺寸重复。',
+          bgFitCover: '覆盖',
+          bgFitContain: '适应',
+          bgFitRepeat: '平铺',
+          bgOpacity: '不透明度',
+          bgOpacityDesc: '图片叠加在外壳背后的强度。',
+          bgClear: '移除图片',
+          bgNoImage: '尚未设置图片。',
+          bgErrorType: '请选择图片文件。',
+          bgErrorSize: '图片过大，请选择更小的图片，或使用图片链接。',
+          bgErrorRead: '读取图片失败，请重试。',
         },
         en: {
           liquidGlass: 'Liquid glass',
@@ -1903,6 +1926,27 @@ window.__ModuleLoader__.load({
           liquidGlassJellyDesc: 'Stretches while dragging and springs back on release.',
           liquidGlassReset: 'Reset to defaults',
           liquidGlassUnavailable: 'Liquid glass is disabled because the GPU preference is set to power saving.',
+          background: 'Background image',
+          bgEnabled: 'Enable background image',
+          bgEnabledDesc: 'Places an image behind the app shell for the liquid glass to refract; changes apply immediately.',
+          bgFile: 'Image file',
+          bgFileDesc: 'Pick a local image, stored in this browser as a data URL; keep it under roughly 1.5 MB.',
+          bgChoose: 'Choose image…',
+          bgUrl: 'Image URL',
+          bgUrlDesc: 'Or paste an http(s) image address; it takes precedence over the uploaded image.',
+          bgUrlPlaceholder: 'https://… (optional)',
+          bgFit: 'Fit',
+          bgFitDesc: 'Cover fills and crops; contain shows the whole image; repeat tiles at natural size.',
+          bgFitCover: 'Cover',
+          bgFitContain: 'Contain',
+          bgFitRepeat: 'Repeat',
+          bgOpacity: 'Opacity',
+          bgOpacityDesc: 'How strongly the image shows behind the shell.',
+          bgClear: 'Remove image',
+          bgNoImage: 'No image set yet.',
+          bgErrorType: 'Please choose an image file.',
+          bgErrorSize: 'The image is too large; choose a smaller one or use an image URL.',
+          bgErrorRead: 'Could not read the image; please try again.',
         },
       };
 
@@ -2167,6 +2211,260 @@ window.__ModuleLoader__.load({
         }, h('path', { d: 'M12 2.5c3.2 4 6.5 7.6 6.5 11.2A6.5 6.5 0 0 1 5.5 13.7C5.5 10.1 8.8 6.5 12 2.5Z' }));
       }
 
+      /* ------------------------------------------------ DSH 设置页：自定义背景图片 */
+      /*
+       * 一张铺在应用外壳背后的图片，让液态玻璃有可折射的内容。
+       * 图片来自本地文件（data URL）或 http(s) 链接，写入 localStorage 后即时生效；
+       * 不改动宿主 DOM 结构，只在 body 尾部放一个固定定位、不可点击的图层。
+       */
+      const BG_SETTINGS_ID = 'dsh-sea-explore-background';
+      const BG_LAYER_ID = 'dsh-sea-explore-bg';
+      const BG_STYLE_ID = 'dsh-sea-explore-bg-css';
+      const BG_KEYS = {
+        enabled: 'dsh_sea_explore_bg_enabled',
+        data: 'dsh_sea_explore_bg_data',
+        url: 'dsh_sea_explore_bg_url',
+        name: 'dsh_sea_explore_bg_name',
+        fit: 'dsh_sea_explore_bg_fit',
+        opacity: 'dsh_sea_explore_bg_opacity',
+      };
+      // data URL 存 localStorage，给浏览器常见的 5 MB 上限留足余量。
+      const BG_MAX_DATA_LENGTH = 2000000;
+      const BG_FITS = ['cover', 'contain', 'repeat'];
+
+      /** 读回背景设置。enabled 缺省为开启（没有图片时自然不显示）。 */
+      function bgRead() {
+        const read = (key) => {
+          try {
+            return typeof localStorage !== 'undefined' ? (localStorage.getItem(key) || '') : '';
+          } catch (error) { return ''; }
+        };
+        const fit = read(BG_KEYS.fit);
+        const opacity = parseFloat(read(BG_KEYS.opacity));
+        return {
+          enabled: read(BG_KEYS.enabled) !== '0',
+          data: read(BG_KEYS.data),
+          url: read(BG_KEYS.url),
+          name: read(BG_KEYS.name),
+          fit: BG_FITS.includes(fit) ? fit : 'cover',
+          opacity: Number.isFinite(opacity) ? Math.min(100, Math.max(0, opacity)) : 100,
+        };
+      }
+
+      /** 链接优先于上传的图片。 */
+      function bgImageOf(state) {
+        const url = String(state.url || '').trim();
+        return url !== '' ? url : (state.data || '');
+      }
+
+      function bgWrite(state) {
+        const write = (key, value) => {
+          try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(value));
+          } catch (error) { /* 隐私模式或超额：忽略 */ }
+        };
+        write(BG_KEYS.enabled, state.enabled ? '1' : '0');
+        write(BG_KEYS.data, state.data || '');
+        write(BG_KEYS.url, state.url || '');
+        write(BG_KEYS.name, state.name || '');
+        write(BG_KEYS.fit, state.fit);
+        write(BG_KEYS.opacity, state.opacity);
+      }
+
+      /** 把任意地址安全地包成 CSS url("…")。 */
+      function bgCssUrl(value) {
+        return 'url("' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, '') + '")';
+      }
+
+      const BG_LAYER_CSS = `
+      /* 只在启用且有图片时掏空 body 底色，让图层透出来。 */
+      body[data-dsh-sea-explore-bg="1"] { background-color: transparent !important; }
+      #${BG_LAYER_ID} {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: -1 !important;
+        pointer-events: none !important;
+        background-color: transparent !important;
+        background-position: center !important;
+      }
+      `;
+
+      /** 取得（必要时创建）背景图层与样式节点。 */
+      function bgEnsureNodes() {
+        if (typeof document === 'undefined' || document.body === null) return null;
+        let layer = document.getElementById(BG_LAYER_ID);
+        if (layer === null) {
+          layer = document.createElement('div');
+          layer.id = BG_LAYER_ID;
+          layer.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(layer);
+        }
+        let style = document.getElementById(BG_STYLE_ID);
+        if (style === null) {
+          style = document.createElement('style');
+          style.id = BG_STYLE_ID;
+          style.textContent = BG_LAYER_CSS;
+          (document.head || document.documentElement).appendChild(style);
+        }
+        return layer;
+      }
+
+      /** 把当前设置落到图层上，立即生效。 */
+      function bgApply(state) {
+        const layer = bgEnsureNodes();
+        if (layer === null) return;
+        const image = bgImageOf(state);
+        const show = state.enabled && image !== '';
+        if (show) {
+          const repeat = state.fit === 'repeat';
+          layer.style.display = 'block';
+          layer.style.backgroundImage = bgCssUrl(image);
+          layer.style.backgroundSize = repeat ? 'auto' : state.fit;
+          layer.style.backgroundRepeat = repeat ? 'repeat' : 'no-repeat';
+          layer.style.opacity = String(state.opacity / 100);
+          document.body.setAttribute('data-dsh-sea-explore-bg', '1');
+        } else {
+          layer.style.display = 'none';
+          layer.style.backgroundImage = '';
+          document.body.removeAttribute('data-dsh-sea-explore-bg');
+        }
+      }
+
+      /* 模块加载即恢复已保存的图片，首帧就能看到背景（React 还没渲染）。 */
+      (function injectBackgroundEarly() {
+        if (typeof document === 'undefined') return;
+        try { bgApply(bgRead()); } catch (error) { /* 首帧失败不影响插件加载 */ }
+      })();
+
+      const BG_SETTINGS_CSS = `
+      .dsh-sea-explore-bg-hint { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; padding:4px 0 8px; }
+      .dsh-sea-explore-bg-error { color:var(--dsw-alias-state-error-primary); font-size:12px; line-height:18px; padding:4px 0 8px; }
+      .dsh-sea-explore-bg-pick { display:flex; flex-direction:column; align-items:flex-end; gap:6px; width:100%; }
+      .dsh-sea-explore-bg-pick-row { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+      .dsh-sea-explore-bg-file {
+        position:relative; display:inline-flex; align-items:center; justify-content:center;
+        border:0.5px solid var(--dsw-alias-border-l2); border-radius:6px; padding:4px 10px;
+        color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; cursor:pointer; overflow:hidden;
+      }
+      .dsh-sea-explore-bg-file:hover { background:var(--dsw-alias-interactive-bg-hover); }
+      .dsh-sea-explore-bg-file input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+      .dsh-sea-explore-bg-thumb {
+        width:32px; height:32px; flex:none; border-radius:6px;
+        border:0.5px solid var(--dsw-alias-border-l2); background-position:center; background-size:cover;
+      }
+      .dsh-sea-explore-bg-name {
+        max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+        color:var(--dsw-alias-label-secondary); font-size:12px;
+      }
+      .dsh-sea-explore-bg-url {
+        box-sizing:border-box; width:100%; min-width:220px; padding:5px 8px;
+        border:0.5px solid var(--dsw-alias-border-l2); border-radius:6px;
+        background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px;
+      }
+      @media (max-width:768px) {
+        .dsh-sea-explore-bg-pick { align-items:flex-start; }
+        .dsh-sea-explore-bg-pick-row { justify-content:flex-start; }
+      }
+      `;
+
+      /** 设置页主体：启用、上传/链接、填充方式、不透明度。 */
+      function BackgroundSettings(props) {
+        const React = require('react');
+        const h = React.createElement;
+        const t = lgT(props);
+        const [state, setState] = React.useState(bgRead);
+        const [error, setError] = React.useState('');
+        const current = React.useRef(state);
+        current.current = state;
+
+        const commit = (patch) => {
+          const next = { ...current.current, ...patch };
+          if ('opacity' in patch) next.opacity = Math.min(100, Math.max(0, next.opacity));
+          current.current = next;
+          setState(next);
+          bgWrite(next);
+          bgApply(next);
+        };
+
+        const onFile = (event) => {
+          const file = event.target.files && event.target.files[0];
+          event.target.value = '';
+          if (!file) return;
+          if (!/^image\//i.test(String(file.type))) { setError(t('bgErrorType')); return; }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const data = typeof reader.result === 'string' ? reader.result : '';
+            if (data.length > BG_MAX_DATA_LENGTH) { setError(t('bgErrorSize')); return; }
+            setError('');
+            commit({ data, name: String(file.name || ''), url: '' });
+          };
+          reader.onerror = () => setError(t('bgErrorRead'));
+          try { reader.readAsDataURL(file); } catch (failure) { setError(t('bgErrorRead')); }
+        };
+
+        const clear = () => {
+          setError('');
+          commit({ data: '', url: '', name: '' });
+        };
+
+        const image = bgImageOf(state);
+        const children = [
+          h('style', { key: 'css' }, BG_SETTINGS_CSS),
+          h('div', { className: 'dsh-sea-explore-lg-head', key: 'head' },
+            h('div', { className: 'dsh-sea-explore-lg-title' }, t('background')),
+            h('button', { type: 'button', className: 'dsh-sea-explore-lg-reset', onClick: clear }, t('bgClear'))),
+          h(LgRow, { key: 'enabled', title: t('bgEnabled'), desc: t('bgEnabledDesc') },
+            h(LgSwitch, { title: t('bgEnabled'), checked: state.enabled, onChange: (value) => commit({ enabled: value }) })),
+          h(LgRow, { key: 'file', title: t('bgFile'), desc: t('bgFileDesc') },
+            h('div', { className: 'dsh-sea-explore-bg-pick' },
+              h('div', { className: 'dsh-sea-explore-bg-pick-row', key: 'row' },
+                h('label', { className: 'dsh-sea-explore-bg-file', key: 'choose' },
+                  t('bgChoose'),
+                  h('input', { type: 'file', accept: 'image/*', onChange: onFile })),
+                image !== '' ? h('span', {
+                  key: 'thumb', className: 'dsh-sea-explore-bg-thumb',
+                  style: { backgroundImage: bgCssUrl(image) },
+                }) : null,
+                state.name !== '' && state.url === '' ? h('span', { key: 'name', className: 'dsh-sea-explore-bg-name' }, state.name) : null))),
+          h(LgRow, { key: 'url', title: t('bgUrl'), desc: t('bgUrlDesc') },
+            h('input', {
+              type: 'text', className: 'dsh-sea-explore-bg-url', value: state.url,
+              placeholder: t('bgUrlPlaceholder'), 'aria-label': t('bgUrl'),
+              onChange: (event) => commit({ url: event.target.value, name: '' }),
+            })),
+          h(LgRow, { key: 'fit', title: t('bgFit'), desc: t('bgFitDesc') },
+            h('div', { className: 'dsh-sea-explore-lg-seg' },
+              ...BG_FITS.map((fit) => h('button', {
+                key: fit, type: 'button', 'aria-pressed': state.fit === fit ? 'true' : 'false',
+                onClick: () => commit({ fit }),
+              }, t('bgFit' + fit[0].toUpperCase() + fit.slice(1)))))),
+          h(LgRow, { key: 'opacity', title: t('bgOpacity'), desc: t('bgOpacityDesc') },
+            h(LgRange, {
+              title: t('bgOpacity'), min: 0, max: 100, step: 5, value: state.opacity, unit: '%',
+              onChange: (value) => commit({ opacity: value }),
+            })),
+        ];
+        if (image === '') children.push(h('div', { className: 'dsh-sea-explore-bg-hint', key: 'empty' }, t('bgNoImage')));
+        if (error !== '') children.push(h('div', { className: 'dsh-sea-explore-bg-error', key: 'error' }, error));
+
+        return h('div', { className: 'dsh-sea-explore-lg' }, ...children);
+      }
+
+      /** 设置页导航图标（图片）。 */
+      function BackgroundSectionIcon(props) {
+        const React = require('react');
+        const h = React.createElement;
+        const size = props && props.size ? props.size : 16;
+        return h('svg', {
+          width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+          stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
+          'stroke-linejoin': 'round', 'aria-hidden': true,
+        },
+          h('rect', { x: 2.5, y: 3.5, width: 19, height: 17, rx: 2.5 }),
+          h('circle', { cx: 8.5, cy: 9, r: 1.5 }),
+          h('path', { d: 'M3 17.5 8.5 12l3.5 3.5 3-3L21 18' }));
+      }
+
       /* ---------------------------------------------------------------- 注册 */
 
       return {
@@ -2259,6 +2557,36 @@ window.__ModuleLoader__.load({
             name: 'settings.section.icon',
             id: 'dsh-sea-explore-liquid-glass',
           }, LiquidGlassSectionIcon)), 'dsh-sea-explore-settings-icon');
+
+          // 背景图层：模块加载时已注入一次；这里接管卸载清理（owner 令牌兼容 HMR 重载）。
+          ctx.effect(() => {
+            const ownerToken = {};
+            if (typeof window !== 'undefined') window.__dshSeaExploreBgOwner = ownerToken;
+            bgApply(bgRead());
+            return () => {
+              if (typeof window !== 'undefined' && window.__dshSeaExploreBgOwner !== ownerToken) return;
+              const layer = document.getElementById(BG_LAYER_ID);
+              if (layer !== null) layer.remove();
+              const style = document.getElementById(BG_STYLE_ID);
+              if (style !== null) style.remove();
+              if (document.body !== null) document.body.removeAttribute('data-dsh-sea-explore-bg');
+            };
+          }, 'dsh-sea-explore-background-layer');
+
+          // 背景图片设置页与它的导航图标（与液态玻璃页共用同一个 locale 命名空间）。
+          ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+            name: 'settings.section',
+            id: BG_SETTINGS_ID,
+            order: 81,
+            label: () => sectionLabel('background'),
+            locale: LG_SETTINGS_NS,
+            children: { 'dsh-sea-explore-background.item': { kind: 'list', scope: 'root' } },
+          }, BackgroundSettings)), 'dsh-sea-explore-background-section');
+
+          ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+            name: 'settings.section.icon',
+            id: BG_SETTINGS_ID,
+          }, BackgroundSectionIcon)), 'dsh-sea-explore-background-icon');
         },
       };
   },

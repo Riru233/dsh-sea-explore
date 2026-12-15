@@ -8,8 +8,9 @@ no status line.
 ## What it does
 
 - **Liquid glass** on the composer input, conversation header island, user
-  bubbles, menus, presented/changed-file cards, code blocks, question cards,
-  plan panel, inline code, modals, guide entries, and the new-session button.
+  bubbles (including `[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble` user-info bubbles), menus,
+  presented/changed-file cards, code blocks, question cards, plan panel, inline
+  code, modals, guide entries, and the new-session button.
   Host surfaces are made translucent with `color-mix` so the glass has
   something to refract. Menus pop from centre while items stagger in; modals
   pop in on open.
@@ -114,21 +115,47 @@ engine marks every glass surface with `data-glass` (including the composer's
 dedicated filter layer), one rule covers all surfaces; the bright refraction
 highlight itself is drawn by the SVG filter.
 
-## Settings page
+## Settings pages
 
-The bundle contributes a **Liquid glass** page to DSH's Settings panel via the
-`settings.section` slot (id `dsh-sea-explore-liquid-glass`, with a matching
-`settings.section.icon` droplet icon). It exposes sliders for refraction
-strength, bend width (with a px / % unit switch), glass thickness, edge falloff,
-blur and saturation, plus switches for the hover light and jelly effects and a
-"reset to defaults" action. `zh` uses the supplied glass-parameter wording;
-`en` supplies fallbacks.
+The bundle contributes two pages to DSH's Settings panel through the
+`settings.section` slot, each with a matching `settings.section.icon`:
+
+- **Liquid glass** (id `dsh-sea-explore-liquid-glass`, droplet icon): sliders
+  for refraction strength, bend width (with a px / % unit switch), glass
+  thickness, edge falloff, blur and saturation, plus switches for the hover
+  light and jelly effects and a "reset to defaults" action. `zh` uses the
+  supplied glass-parameter wording; `en` supplies fallbacks.
+- **Background image** (id `dsh-sea-explore-background`, image icon): an enable
+  switch, a local file picker with thumbnail, an optional http(s) image URL,
+  a cover / contain / repeat fit selector and an opacity slider. See below.
 
 Values are written to the same `localStorage` keys the engine reads at startup
 and applied immediately through `applyLiquidGlassParams` /
 `setLiquidGlassLightEnabled` / `setLiquidGlassJellyEnabled`, so changes take
 effect without a reload and persist across restarts. When `gpu_preference` is
 `low-power` the page shows that the effect is disabled.
+
+### Custom background image
+
+The **Background image** page places a picture behind the app shell so the
+glass surfaces have something to refract. Pick a local image (stored in this
+browser as a data URL, capped at about 1.5 MB) or paste an http(s) URL — a URL
+takes precedence over an uploaded file. `cover` fills and crops, `contain`
+shows the whole picture, `repeat` tiles it at natural size, and the opacity
+slider controls how strongly it shows through.
+
+The image is restored at module-load time (before React renders) and applied
+immediately on every change; all values live under `dsh_sea_explore_bg_*`
+`localStorage` keys and survive restarts. Rendering uses one fixed-position,
+`pointer-events: none` layer appended to `<body>` at `z-index: -1`, and the
+`body` background is emptied only while the image is active — no host DOM is
+moved. On unload the layer and its stylesheet are removed; an owner token
+keeps HMR reloads from deleting the new instance's nodes.
+
+The user bubble and `[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble`
+user-info bubble share one set of translucent fills (`color-mix(in srgb,
+#7c9fd3 50%, transparent)` by day and `#0660c4 30%` in dark theme), so the two
+look the same under the glass.
 
 ## Files
 

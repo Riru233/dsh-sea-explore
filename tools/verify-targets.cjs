@@ -6,10 +6,11 @@ const s = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8')
 const checks = {
   // 用户气泡：液态玻璃 + 半透明底
   'bubble IS a glass target': s.includes("{ selector: '[data-message-bubble]'"),
-  'bubble has glass edge': s.includes('[data-message-bubble][data-shino-glass] {'),
-  'bubble translucent fill': /\[data-message-bubble\]\[data-shino-glass\]\s*\{\s*background: color-mix\(in srgb, var\(--dsw-specific-bubble\) 38%/.test(s),
-  'bubble translucent in dark mode': /body\[data-ds-dark-theme\] \[data-message-bubble\]\[data-shino-glass\]/.test(s)
-    && /specific-bubble\) 58%/.test(s),
+  'bubble shares fill with easyrewrite bubble': s.includes('[data-message-bubble][data-shino-glass],')
+    && s.includes('[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {'),
+  'bubble translucent fill': s.includes('color-mix(in srgb, #7c9fd3 50%, transparent)'),
+  'bubble translucent in dark mode': /body\[data-ds-dark-theme\] \[data-message-bubble\]\[data-shino-glass\],/.test(s)
+    && /#0660c4 30%/.test(s),
   // 产物框已恢复玻璃
   'presented IS a glass target': s.includes("{ selector: '[data-presented-file]'"),
   'presented has glass css': s.includes('[data-presented-file][data-shino-glass] {'),

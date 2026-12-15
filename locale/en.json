@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "dsh-sea-explore liquid glass",
-    "description": "Liquid glass with real edge refraction (rounded-rectangle normal sampling, adjustable bend and thickness presets) on chat bubbles, the composer, menus, cards and code blocks, plus a transparent sidebar and Windows title bar. Host surfaces are made translucent so the glass has something to refract; the bright edge and press feedback come from the new engine. No host DOM is moved and no click/keyboard events are intercepted. Effects stop under reduced-motion, reduced-transparency, and the low-power GPU preference; disable the bundle to restore the stock look.",
+    "description": "Liquid glass with real edge refraction (rounded-rectangle normal sampling, adjustable bend and thickness presets) on chat bubbles (including dsh-easyrewrite user-info bubbles), the composer, menus, cards and code blocks, plus a transparent sidebar and Windows title bar. Settings also offer a custom background image — upload a local file or paste an image URL — for the glass to refract. Host surfaces are made translucent so the glass has something to refract; the bright edge and press feedback come from the new engine. No host DOM is moved and no click/keyboard events are intercepted. Effects stop under reduced-motion, reduced-transparency, and the low-power GPU preference; disable the bundle to restore the stock look.",
     "detail": "docs/DETAIL.md"
   }
 }

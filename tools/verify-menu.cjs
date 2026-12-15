@@ -26,7 +26,9 @@ const checks = {
   'presented-file hover translucent': s.includes('--dsw-alias-card-fill-hover) 38%'),
   'presented-file tile translucent': s.includes('--dsw-alias-card-tile-fill) 30%'),
   'bubble IS a glass target': s.includes("selector: '[data-message-bubble]'"),
-  'bubble has glass edge': s.includes('[data-message-bubble][data-shino-glass] {'),
+  'bubble shares fill with easyrewrite bubble': s.includes('[data-message-bubble][data-shino-glass],')
+    && s.includes('[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {'),
+  'bubble translucent fill': s.includes('color-mix(in srgb, #7c9fd3 50%, transparent)'),
 
   // 产物改动展示卡：[data-changed-files]，头部只稍微加透明度
   'changed-files IS a glass target': s.includes("selector: '[data-changed-files]'"),

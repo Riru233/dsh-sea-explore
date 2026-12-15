@@ -20,8 +20,11 @@ const vendorFile = path.join(root, 'vendor', 'liquidglass.js')
 const bodyFile = path.join(root, 'src', 'app-body.js')
 const outFile = path.join(root, 'client.js')
 
-const vendor = fs.readFileSync(vendorFile, 'utf8').trimEnd()
-const body = fs.readFileSync(bodyFile, 'utf8').trimEnd()
+// 源文件可能是 CRLF（编辑器保存）也可能是 LF；统一成 LF，避免生成产物里
+// 出现 \r 残留和空白行被缩进成 6 个空格的噪声。
+const normalize = text => text.replace(/\r\n?/g, '\n')
+const vendor = normalize(fs.readFileSync(vendorFile, 'utf8')).trimEnd()
+const body = normalize(fs.readFileSync(bodyFile, 'utf8')).trimEnd()
 
 const indentedVendor = vendor
   .split('\n')
