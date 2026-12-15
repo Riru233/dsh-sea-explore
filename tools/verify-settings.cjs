@@ -131,6 +131,9 @@ check('main alpha storage', code.includes("mainAlpha: 'dsh_sea_explore_main_alph
 check('main alpha color-mix light', code.includes('var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha, 58%)'))
 check('main alpha color-mix dark', code.includes('var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha-dark, 38%)'))
 check('main alpha i18n zh', code.includes("mainAlpha: '主页面透明度'"))
+check('main veil covers ConversationRoot across slot wrappers',
+  code.includes('[data-phase][class]:has([data-conversation-content])')
+    && code.includes('[data-conversation-content],'))
 check('background i18n zh', code.includes("background: '背景图片'") && code.includes("bgEnabled: '启用背景图片'"))
 check('background applies live', code.includes('bgApply(next)'))
 check('background writes storage', code.includes('bgWrite(next)'))

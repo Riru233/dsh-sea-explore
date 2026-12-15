@@ -1422,14 +1422,20 @@ window.__ModuleLoader__.load({
       }
 
       /* 中间列薄纱：覆盖所有主面板页面。薄纱里 --dsw-alias-bg-base 的占比由设置页
-         写入的 CSS 变量控制（缺省 58% / 深色 38%），数值越小透出的背景越多。 */
-      [data-phase][class]:has(> [data-conversation-content]),
+         写入的 CSS 变量控制（缺省 58% / 深色 38%），数值越小透出的背景越多。
+
+         注意：会话真正的底色在 ConversationRoot 的 .root（[data-phase][class]）上，
+         而 [data-conversation-content] 与它之间隔着 slot 包装层，所以这里必须用
+         后代 :has() 而不是直接子代 :has(> …)，否则 .root 的实底盖住一切，滑杆无效。 */
+      [data-phase][class]:has([data-conversation-content]),
+      [data-conversation-content],
       [class*="centerCol_"],
       [class$="centerCol"] {
         background: color-mix(in srgb, var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha, 58%), transparent) !important;
       }
 
-      body[data-ds-dark-theme] [data-phase][class]:has(> [data-conversation-content]),
+      body[data-ds-dark-theme] [data-phase][class]:has([data-conversation-content]),
+      body[data-ds-dark-theme] [data-conversation-content],
       body[data-ds-dark-theme] [class*="centerCol_"],
       body[data-ds-dark-theme] [class$="centerCol"] {
         background: color-mix(in srgb, var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha-dark, 38%), transparent) !important;
@@ -1451,7 +1457,8 @@ window.__ModuleLoader__.load({
         [data-presented-file][data-shino-glass] {
           background: var(--dsw-alias-card-fill) !important;
         }
-        [data-phase][class]:has(> [data-conversation-content]),
+        [data-phase][class]:has([data-conversation-content]),
+        [data-conversation-content],
         [class*="centerCol_"],
         [class$="centerCol"] {
           background: var(--dsw-alias-bg-base) !important;
