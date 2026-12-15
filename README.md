@@ -127,7 +127,9 @@ The bundle contributes two pages to DSH's Settings panel through the
   supplied glass-parameter wording; `en` supplies fallbacks.
 - **Background image** (id `dsh-sea-explore-background`, image icon): an enable
   switch, a local file picker with thumbnail, an optional http(s) image URL,
-  a cover / contain / repeat fit selector and an opacity slider. See below.
+  a cover / contain / repeat fit selector, an image opacity slider, and a
+  **main page opacity** slider that tunes the `--dsw-alias-bg-base` share in
+  the centre-column veil. See below.
 
 Values are written to the same `localStorage` keys the engine reads at startup
 and applied immediately through `applyLiquidGlassParams` /
@@ -143,6 +145,14 @@ browser as a data URL, capped at about 1.5 MB) or paste an http(s) URL — a URL
 takes precedence over an uploaded file. `cover` fills and crops, `contain`
 shows the whole picture, `repeat` tiles it at natural size, and the opacity
 slider controls how strongly it shows through.
+
+**Main page opacity** controls the percentage of `--dsw-alias-bg-base` inside
+the `color-mix()` that paints the centre-column veil (58% in light theme, 38%
+in dark theme by default). Lower values make the veil more transparent so more
+of the background image shows through; the dark-theme value is always 20 points
+below the light one. The slider writes `--dsh-sea-explore-main-alpha` and
+`--dsh-sea-explore-main-alpha-dark` on `<body>`, which the CSS reads directly —
+no reload needed, and the value persists in `dsh_sea_explore_main_alpha`.
 
 The image is restored at module-load time (before React renders) and applied
 immediately on every change; all values live under `dsh_sea_explore_bg_*`

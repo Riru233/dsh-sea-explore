@@ -1421,17 +1421,18 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 60%, transparent) !important;
       }
 
-      /* 中间列薄纱：覆盖所有主面板页面。 */
+      /* 中间列薄纱：覆盖所有主面板页面。薄纱里 --dsw-alias-bg-base 的占比由设置页
+         写入的 CSS 变量控制（缺省 58% / 深色 38%），数值越小透出的背景越多。 */
       [data-phase][class]:has(> [data-conversation-content]),
       [class*="centerCol_"],
       [class$="centerCol"] {
-        background: color-mix(in srgb, var(--dsw-alias-bg-base) 58%, transparent) !important;
+        background: color-mix(in srgb, var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha, 58%), transparent) !important;
       }
 
       body[data-ds-dark-theme] [data-phase][class]:has(> [data-conversation-content]),
       body[data-ds-dark-theme] [class*="centerCol_"],
       body[data-ds-dark-theme] [class$="centerCol"] {
-        background: color-mix(in srgb, var(--dsw-alias-bg-base) 38%, transparent) !important;
+        background: color-mix(in srgb, var(--dsw-alias-bg-base) var(--dsh-sea-explore-main-alpha-dark, 38%), transparent) !important;
       }
 
       [class*="frame"]:has(> [class*="centerCol"]) {
@@ -1898,6 +1899,8 @@ window.__ModuleLoader__.load({
           bgFitRepeat: '平铺',
           bgOpacity: '不透明度',
           bgOpacityDesc: '图片叠加在外壳背后的强度。',
+          mainAlpha: '主页面透明度',
+          mainAlphaDesc: '主面板（中间列）薄纱里 --dsw-alias-bg-base 的占比；数值越小，背景透出越多。深色主题按此值减 20%。',
           bgClear: '移除图片',
           bgNoImage: '尚未设置图片。',
           bgErrorType: '请选择图片文件。',
@@ -1942,6 +1945,8 @@ window.__ModuleLoader__.load({
           bgFitRepeat: 'Repeat',
           bgOpacity: 'Opacity',
           bgOpacityDesc: 'How strongly the image shows behind the shell.',
+          mainAlpha: 'Main page opacity',
+          mainAlphaDesc: 'Share of --dsw-alias-bg-base in the main panel (centre column) veil; lower values let more of the background through. Dark theme uses this value minus 20%.',
           bgClear: 'Remove image',
           bgNoImage: 'No image set yet.',
           bgErrorType: 'Please choose an image file.',
@@ -2227,7 +2232,11 @@ window.__ModuleLoader__.load({
         name: 'dsh_sea_explore_bg_name',
         fit: 'dsh_sea_explore_bg_fit',
         opacity: 'dsh_sea_explore_bg_opacity',
+        mainAlpha: 'dsh_sea_explore_main_alpha',
       };
+      // 主页面薄纱缺省占比：浅色 58% / 深色 38%（深色固定比浅色低 20 个百分点）。
+      const BG_MAIN_ALPHA_DEFAULT = 58;
+      const BG_MAIN_ALPHA_DARK_OFFSET = 20;
       // data URL 存 localStorage，给浏览器常见的 5 MB 上限留足余量。
       const BG_MAX_DATA_LENGTH = 2000000;
       const BG_FITS = ['cover', 'contain', 'repeat'];
@@ -2241,6 +2250,7 @@ window.__ModuleLoader__.load({
         };
         const fit = read(BG_KEYS.fit);
         const opacity = parseFloat(read(BG_KEYS.opacity));
+        const mainAlpha = parseFloat(read(BG_KEYS.mainAlpha));
         return {
           enabled: read(BG_KEYS.enabled) !== '0',
           data: read(BG_KEYS.data),
@@ -2248,6 +2258,8 @@ window.__ModuleLoader__.load({
           name: read(BG_KEYS.name),
           fit: BG_FITS.includes(fit) ? fit : 'cover',
           opacity: Number.isFinite(opacity) ? Math.min(100, Math.max(0, opacity)) : 100,
+          mainAlpha: Number.isFinite(mainAlpha)
+            ? Math.min(100, Math.max(0, mainAlpha)) : BG_MAIN_ALPHA_DEFAULT,
         };
       }
 
@@ -2269,6 +2281,7 @@ window.__ModuleLoader__.load({
         write(BG_KEYS.name, state.name || '');
         write(BG_KEYS.fit, state.fit);
         write(BG_KEYS.opacity, state.opacity);
+        write(BG_KEYS.mainAlpha, state.mainAlpha);
       }
 
       /** 把任意地址安全地包成 CSS url("…")。 */
@@ -2309,8 +2322,16 @@ window.__ModuleLoader__.load({
         return layer;
       }
 
-      /** 把当前设置落到图层上，立即生效。 */
+      /** 把当前设置落到图层与主页面薄纱上，立即生效。 */
       function bgApply(state) {
+        // 主面板薄纱里 --dsw-alias-bg-base 的占比，交给 GLASS_CSS 的 color-mix 读取。
+        // 深色主题沿用原有关系：比浅色低 20 个百分点。
+        if (typeof document !== 'undefined' && document.body !== null) {
+          const alpha = Math.min(100, Math.max(0, state.mainAlpha));
+          document.body.style.setProperty('--dsh-sea-explore-main-alpha', alpha + '%');
+          document.body.style.setProperty('--dsh-sea-explore-main-alpha-dark',
+            Math.max(0, alpha - BG_MAIN_ALPHA_DARK_OFFSET) + '%');
+        }
         const layer = bgEnsureNodes();
         if (layer === null) return;
         const image = bgImageOf(state);
@@ -2380,6 +2401,7 @@ window.__ModuleLoader__.load({
         const commit = (patch) => {
           const next = { ...current.current, ...patch };
           if ('opacity' in patch) next.opacity = Math.min(100, Math.max(0, next.opacity));
+          if ('mainAlpha' in patch) next.mainAlpha = Math.min(100, Math.max(0, next.mainAlpha));
           current.current = next;
           setState(next);
           bgWrite(next);
@@ -2442,6 +2464,11 @@ window.__ModuleLoader__.load({
             h(LgRange, {
               title: t('bgOpacity'), min: 0, max: 100, step: 5, value: state.opacity, unit: '%',
               onChange: (value) => commit({ opacity: value }),
+            })),
+          h(LgRow, { key: 'mainAlpha', title: t('mainAlpha'), desc: t('mainAlphaDesc') },
+            h(LgRange, {
+              title: t('mainAlpha'), min: 0, max: 100, step: 1, value: state.mainAlpha, unit: '%',
+              onChange: (value) => commit({ mainAlpha: value }),
             })),
         ];
         if (image === '') children.push(h('div', { className: 'dsh-sea-explore-bg-hint', key: 'empty' }, t('bgNoImage')));
@@ -2569,7 +2596,11 @@ window.__ModuleLoader__.load({
               if (layer !== null) layer.remove();
               const style = document.getElementById(BG_STYLE_ID);
               if (style !== null) style.remove();
-              if (document.body !== null) document.body.removeAttribute('data-dsh-sea-explore-bg');
+              if (document.body !== null) {
+                document.body.removeAttribute('data-dsh-sea-explore-bg');
+                document.body.style.removeProperty('--dsh-sea-explore-main-alpha');
+                document.body.style.removeProperty('--dsh-sea-explore-main-alpha-dark');
+              }
             };
           }, 'dsh-sea-explore-background-layer');
 
