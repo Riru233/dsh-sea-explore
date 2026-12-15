@@ -19,7 +19,7 @@ check('plan mark in reset list', /'\[data-shino-plan-body\]'/.test(code))
 check('plan mark in stripGlass', /removeAttribute\('data-shino-plan-body'\)/.test(code))
 check('plan glass background CSS', /\[data-shino-plan-body\] \{\s*background: color-mix/.test(code))
 check('plan section transparent', /\[data-testid="todo-panel"\] \{\s*background: transparent !important/.test(code))
-check('plan in edge CSS', /\[data-shino-plan-body\],/.test(code))
+check('plan gets data-glass via paint target', /selector: PLAN_BODY, light: true, mark: 'data-shino-plan-body'/.test(code))
 check('plan outline offset inward', /\[data-shino-plan-body\] \{[^}]*outline-offset: -1px !important/.test(code))
 check('plan section overflow visible', /\[data-testid="todo-panel"\] \{[\s\S]{0,180}?overflow: visible !important/.test(code))
 

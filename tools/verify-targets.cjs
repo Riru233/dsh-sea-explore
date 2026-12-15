@@ -50,14 +50,15 @@ const checks = {
   'modal target': s.includes('{ selector: MODAL_PANEL'),
   'new session target': s.includes('{ selector: NEW_SESSION_BUTTON'),
   'root driver': s.includes("ctx.slots.inject('shell.overlay'"),
-  'unified outline decls': [...s.matchAll(/outline:\s*1px solid rgba\(35, 35, 35, 0\.3\)/g)].length === 2,
+  'unified [data-glass] edge rule': (s.match(/\[data-glass\]\{/g) || []).length === 1
+    && [...s.matchAll(/outline:\s*1px solid rgba\(35,35,35,0\.3\)/g)].length === 1,
   'timing intact': s.includes('shino-menu-item-in 0.3s') && s.includes('var(--shino-menu-index, 0) * 0.1s'),
   // 旧版滤镜子层方案已废弃，但清理代码保留（用于摘掉残留）。
   'no filter-child creation': !s.includes("setAttribute('data-shino-filter'"),
   'card filter layer cleanup kept': s.includes("querySelectorAll(':scope > [data-shino-card-filter]')"),
   'card filter layer inserted': s.includes("setAttribute('data-shino-card-filter'") && s.includes('insertFilterLayer'),
   'filter layer has no light': /if \(target\.light && target\.filterLayer !== true\)/.test(s),
-  'menu outline on surface': /\[data-menu-material\] \{[\s\S]{0,300}?outline: 1px solid rgba\(35, 35, 35, 0\.3\)/.test(s),
+  'menu outline via unified [data-glass] edge': /\[data-glass\]\{[\s\S]{0,160}?outline: 1px solid rgba\(35,35,35,0\.3\)/.test(s),
   'menu material layer has no outline rule': !/\[data-menu-material\] > \[aria-hidden="true"\]:first-child \{[\s\S]{0,200}?outline:/.test(s),
 }
 

@@ -165,56 +165,13 @@ function keepChromeTransparent() {
 
 /* ------------------------------------------------------------ 玻璃的样式 */
 
-// 全局统一的玻璃边饰。outline 在所有玻璃表面上保持同一个值，
-// 不随深浅色切换——它是玻璃的物理轮廓，不是主题色。
+// 附加玻璃样式统一挂在 data-glass 上：折射引擎给每个玻璃表面都打这个属性，
+// 所以一条规则覆盖全部表面（含输入框的滤镜层、菜单表面等）。深浅色一律同一组值——
+// 它是玻璃的物理轮廓，不是主题色；渐变高光边由 SVG 滤镜内部绘制。
 const GLASS_EDGE_CSS = `
-[data-composer-card][data-shino-card],
-[data-message-bubble][data-shino-glass],
-[data-presented-file][data-shino-glass],
-[role="dialog"][aria-modal="true"][data-shino-glass],
-[data-sidebar-right-guide-entry][data-shino-glass],
-[data-shino-guide-entry][data-shino-glass],
-[data-shino-new-session][data-shino-glass],
-[data-shino-code-block][data-shino-glass],
-[data-shino-question-card],
-[data-shino-plan-body],
-[data-shino-inline-code],
-[data-question-reply] > div > div[data-shino-glass],
-[data-changed-files][data-shino-glass],
-header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-glass] {
-  border: 0 !important;
-  border-top: 1px solid #fff6 !important;
-  border-bottom: 1px solid #fff6 !important;
-  outline: 1px solid rgba(35, 35, 35, 0.3) !important;
-  box-shadow: 0 8px 16px rgba(40, 40, 40, 0.2) !important;
-}
-
-/* 菜单：边饰画在**表面**上，不在材质层上。 */
-[data-menu-material] {
-  border: 0 !important;
-  border-top: 1px solid #fff6 !important;
-  border-bottom: 1px solid #fff6 !important;
-  outline: 1px solid rgba(35, 35, 35, 0.3) !important;
-  box-shadow: 0 8px 16px rgba(40, 40, 40, 0.2) !important;
-}
-
-/* 暗色只加深投影，outline 一律保持上面那条。 */
-body[data-ds-dark-theme] [data-composer-card][data-shino-card],
-body[data-ds-dark-theme] [data-message-bubble][data-shino-glass],
-body[data-ds-dark-theme] [data-presented-file][data-shino-glass],
-body[data-ds-dark-theme] [data-menu-material],
-body[data-ds-dark-theme] [role="dialog"][aria-modal="true"][data-shino-glass],
-body[data-ds-dark-theme] [data-sidebar-right-guide-entry][data-shino-glass],
-body[data-ds-dark-theme] [data-shino-guide-entry][data-shino-glass],
-body[data-ds-dark-theme] [data-shino-new-session][data-shino-glass],
-body[data-ds-dark-theme] [data-shino-code-block][data-shino-glass],
-body[data-ds-dark-theme] [data-shino-question-card],
-body[data-ds-dark-theme] [data-shino-plan-body],
-body[data-ds-dark-theme] [data-shino-inline-code],
-body[data-ds-dark-theme] [data-question-reply] > div > div[data-shino-glass],
-body[data-ds-dark-theme] [data-changed-files][data-shino-glass],
-body[data-ds-dark-theme] header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-glass] {
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45) !important;
+[data-glass]{
+  box-shadow: 0px 8px 16px rgba(40,40,40,0.2);
+  outline: 1px solid rgba(35,35,35,0.3);
 }
 `;
 
@@ -809,6 +766,8 @@ function GlassDriver() {
   React.useLayoutEffect(() => {
     paintGlass(document);
     installGlassEffectsOnce();
+    // 按压缩放（data-glass）：带 data-glass 的控件按下缩到 0.9、松手回弹（引擎内幂等）。
+    try { LG.installGlassPress(); } catch (error) { /* 环境不支持 WAAPI 时忽略 */ }
 
     if (typeof MutationObserver === 'undefined') return undefined;
     let queued = false;
@@ -838,12 +797,332 @@ const CHROME_BACKGROUND_OVERRIDES = {
   '--dsw-specific-sidebar-fill': { light: 'transparent', dark: 'transparent' },
 };
 
+/* ------------------------------------------------- DSH 设置页：液态玻璃参数 */
+/*
+ * 以 settings.section 贡献一页「液态玻璃」，参数直接落在引擎自己读写的那组
+ * localStorage 键上（LIQUID_GLASS_STORAGE_KEYS / LIQUID_GLASS_EFFECT_KEYS），
+ * 每次改动再调引擎的 applyLiquidGlassParams / setLiquidGlass*Enabled 立即生效，
+ * 无需重载。这里不引入任何宿主 Client 包作为模块，控件全部手写并用主题 token。
+ */
+const LG_SETTINGS_NS = 'dsh-sea-explore-settings';
+
+const LG_SETTINGS_DICT = {
+  zh: {
+    liquidGlass: '液态玻璃',
+    liquidGlassStrength: '折射强度',
+    liquidGlassStrengthDesc: '玻璃边缘折射背后内容的强弱。',
+    liquidGlassBend: '折射面距离',
+    liquidGlassBendDesc: '边缘受折射的区域从边框向中心延伸多远。可用像素，也可用元素短边的百分比（50% 就延伸到中心）；数值越大，中间不受折射的平面区越小。',
+    liquidGlassBendUnitPx: '像素',
+    liquidGlassBendUnitPercent: '百分比',
+    liquidGlassThickness: '玻璃厚度',
+    liquidGlassThicknessDesc: '折射带里往内取多深的内容，按折射面距离的倍数计：1 倍只取到折射面本身（没有压扁），越大取的内容越深、边缘压得越扁。取到的深度仍受半个短边和圆角曲率限制。',
+    liquidGlassGamma: '边缘衰减曲线',
+    liquidGlassGammaDesc: '折射强度从边缘向中心衰减的曲线。数值越小，折射带越宽、过渡越平缓；数值越大，折射越集中在边框。',
+    liquidGlassBlur: '模糊',
+    liquidGlassBlurDesc: '透明元素模糊值。',
+    liquidGlassSat: '饱和度',
+    liquidGlassSatDesc: '透过玻璃看到的背景饱和度。',
+    liquidGlassLight: '光效',
+    liquidGlassLightDesc: '指针悬停在玻璃上时跟随的高光，按下时更亮。',
+    liquidGlassJelly: '果冻效果',
+    liquidGlassJellyDesc: '拖拽时拉伸、松手回弹。',
+    liquidGlassReset: '恢复默认',
+    liquidGlassUnavailable: '当前显卡偏好为省电，液态玻璃已停用。',
+  },
+  en: {
+    liquidGlass: 'Liquid glass',
+    liquidGlassStrength: 'Refraction strength',
+    liquidGlassStrengthDesc: 'How strongly the glass edge refracts the content behind it.',
+    liquidGlassBend: 'Refraction band width',
+    liquidGlassBendDesc: 'How far the refracted edge extends from the border toward the centre. Accepts pixels or a percentage of the element short side (50% reaches the centre); larger values shrink the flat centre.',
+    liquidGlassBendUnitPx: 'Pixels',
+    liquidGlassBendUnitPercent: 'Percent',
+    liquidGlassThickness: 'Glass thickness',
+    liquidGlassThicknessDesc: 'How deep into the band content is sampled, as a multiple of the band width: 1 samples only the refraction surface (no flattening); larger values sample deeper and flatten the edge more. The sampled depth is still capped by half the short side and the corner curvature.',
+    liquidGlassGamma: 'Edge falloff curve',
+    liquidGlassGammaDesc: 'How refraction falls off from the edge to the centre. Smaller values widen the band and smooth the transition; larger values concentrate refraction at the border.',
+    liquidGlassBlur: 'Blur',
+    liquidGlassBlurDesc: 'Blur radius applied to transparent elements.',
+    liquidGlassSat: 'Saturation',
+    liquidGlassSatDesc: 'Saturation of the background seen through the glass.',
+    liquidGlassLight: 'Hover light',
+    liquidGlassLightDesc: 'A highlight that follows the pointer over the glass and brightens on press.',
+    liquidGlassJelly: 'Jelly effect',
+    liquidGlassJellyDesc: 'Stretches while dragging and springs back on release.',
+    liquidGlassReset: 'Reset to defaults',
+    liquidGlassUnavailable: 'Liquid glass is disabled because the GPU preference is set to power saving.',
+  },
+};
+
+/** props.t 由槽位的 locale 选项注入；缺席时按浏览器语言用内置字典兜底。 */
+function lgT(props) {
+  if (props !== null && typeof props === 'object' && typeof props.t === 'function') return props.t;
+  const lang = (typeof navigator !== 'undefined' && /^zh/i.test(String(navigator.language || ''))) ? 'zh' : 'en';
+  return (key) => (LG_SETTINGS_DICT[lang] && LG_SETTINGS_DICT[lang][key]) || key;
+}
+
+function lgNumber(value, fallback) {
+  const n = typeof value === 'number' ? value : parseFloat(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function lgWriteStorage(key, value) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(value));
+  } catch (error) { /* 隐私模式忽略 */ }
+}
+
+/** 从引擎自己的存储键读回当前值（设置面板未打开时也用用户调过的参数）。 */
+function readLgSettings() {
+  const defaults = LG.LIQUID_GLASS_DEFAULTS || {};
+  let params = {};
+  let effects = {};
+  try {
+    if (typeof LG.readStoredLiquidGlassParams === 'function') params = LG.readStoredLiquidGlassParams();
+    if (typeof LG.readStoredLiquidGlassEffects === 'function') effects = LG.readStoredLiquidGlassEffects();
+  } catch (error) { /* 用默认值 */ }
+  return {
+    strength: lgNumber(params.strength, lgNumber(defaults.strength, 2.5)),
+    blur: lgNumber(params.blur, lgNumber(defaults.blur, 1)),
+    sat: lgNumber(params.sat, lgNumber(defaults.sat, 180)),
+    bend: lgNumber(params.bend, lgNumber(defaults.bend, 10)),
+    bendUnit: params.bendUnit === '%' ? '%' : 'px',
+    thickness: lgNumber(params.thickness, lgNumber(defaults.thickness, 5)),
+    gamma: lgNumber(params.gamma, lgNumber(defaults.gamma, 2)),
+    light: effects.light !== false,
+    jelly: effects.jelly !== false,
+  };
+}
+
+function lgBound(key, unit) {
+  const bounds = LG.LIQUID_GLASS_PARAM_BOUNDS || {};
+  if (key === 'bend') {
+    const length = (LG.LIQUID_GLASS_LENGTH_BOUNDS || {})[unit] || { min: 0, max: unit === '%' ? 100 : 300 };
+    return { min: length.min, max: length.max, step: length.step || 1 };
+  }
+  const b = bounds[key] || { min: 0, max: 100 };
+  return { min: b.min, max: b.max, step: 1 };
+}
+
+/** 落盘 + 即时应用。参数写入引擎读取的同名 localStorage 键，重启后自动沿用。 */
+function commitLgSettings(next) {
+  const keys = LG.LIQUID_GLASS_STORAGE_KEYS || {};
+  const effectKeys = LG.LIQUID_GLASS_EFFECT_KEYS || {};
+  lgWriteStorage(keys.strength || 'liquidglass_strength', next.strength);
+  lgWriteStorage(keys.blur || 'liquidglass_blur', next.blur);
+  lgWriteStorage(keys.sat || 'liquidglass_sat', next.sat);
+  lgWriteStorage(keys.bend || 'liquidglass_bend', next.bend);
+  lgWriteStorage(keys.bendUnit || 'liquidglass_bend_unit', next.bendUnit);
+  lgWriteStorage(keys.thickness || 'liquidglass_thickness', next.thickness);
+  lgWriteStorage(keys.gamma || 'liquidglass_gamma', next.gamma);
+  lgWriteStorage(effectKeys.light || 'liquidglass_light', next.light ? '1' : '0');
+  lgWriteStorage(effectKeys.jelly || 'liquidglass_jelly', next.jelly ? '1' : '0');
+  try {
+    if (typeof LG.applyLiquidGlassParams === 'function') {
+      LG.applyLiquidGlassParams({
+        strength: next.strength, blur: next.blur, sat: next.sat,
+        bend: next.bend, bendUnit: next.bendUnit, thickness: next.thickness, gamma: next.gamma,
+      });
+    }
+    if (typeof LG.setLiquidGlassLightEnabled === 'function') LG.setLiquidGlassLightEnabled(next.light);
+    if (typeof LG.setLiquidGlassJellyEnabled === 'function') LG.setLiquidGlassJellyEnabled(next.jelly);
+  } catch (error) { /* 引擎缺失某个入口时不影响其它参数 */ }
+}
+
+const LG_SETTINGS_CSS = `
+.dsh-sea-explore-lg { display:flex; flex-direction:column; }
+.dsh-sea-explore-lg-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 0 8px; }
+.dsh-sea-explore-lg-title { font-size:16px; line-height:24px; font-weight:600; }
+.dsh-sea-explore-lg-reset {
+  border:0.5px solid var(--dsw-alias-border-l2); border-radius:6px; padding:4px 10px;
+  background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; cursor:pointer;
+}
+.dsh-sea-explore-lg-reset:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-sea-explore-lg-note { color:var(--dsw-alias-state-warn-primary); font-size:12px; line-height:18px; padding:4px 0 8px; }
+.dsh-sea-explore-lg-row {
+  display:flex; align-items:center; justify-content:space-between; gap:24px;
+  padding:16px 0; border-bottom:0.5px solid var(--dsw-alias-border-l2);
+}
+.dsh-sea-explore-lg-copy { min-width:0; }
+.dsh-sea-explore-lg-row-title { font-size:14px; line-height:20px; }
+.dsh-sea-explore-lg-row-desc { margin-top:4px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.dsh-sea-explore-lg-control { flex:none; display:flex; align-items:center; justify-content:flex-end; gap:10px; min-width:180px; }
+.dsh-sea-explore-lg-range { display:flex; align-items:center; gap:8px; width:100%; }
+.dsh-sea-explore-lg-range input[type='range'] { flex:1; min-width:110px; accent-color:var(--dsw-alias-brand-primary); }
+.dsh-sea-explore-lg-value { min-width:52px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-primary); }
+.dsh-sea-explore-lg-seg { display:inline-flex; border:0.5px solid var(--dsw-alias-border-l2); border-radius:6px; overflow:hidden; }
+.dsh-sea-explore-lg-seg button {
+  border:0; background:transparent; color:var(--dsw-alias-label-secondary);
+  padding:4px 10px; font:inherit; font-size:12px; cursor:pointer;
+}
+.dsh-sea-explore-lg-seg button[aria-pressed='true'] { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dsh-sea-explore-lg-switch {
+  position:relative; width:36px; height:20px; flex:none; padding:0; border:0; border-radius:10px;
+  background:var(--dsw-alias-border-l2); cursor:pointer;
+}
+.dsh-sea-explore-lg-switch.is-on { background:var(--dsw-alias-brand-primary); }
+.dsh-sea-explore-lg-switch-knob {
+  position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff;
+  transition:transform 120ms ease;
+}
+.dsh-sea-explore-lg-switch.is-on .dsh-sea-explore-lg-switch-knob { transform:translateX(16px); }
+@media (max-width:768px) {
+  .dsh-sea-explore-lg-row { flex-direction:column; align-items:flex-start; gap:8px; }
+  .dsh-sea-explore-lg-control { min-width:0; width:100%; justify-content:flex-start; }
+}
+`;
+
+function LgRow(props) {
+  const React = require('react');
+  const h = React.createElement;
+  return h('div', { className: 'dsh-sea-explore-lg-row' },
+    h('div', { className: 'dsh-sea-explore-lg-copy' },
+      h('div', { className: 'dsh-sea-explore-lg-row-title' }, props.title),
+      h('div', { className: 'dsh-sea-explore-lg-row-desc' }, props.desc)),
+    h('div', { className: 'dsh-sea-explore-lg-control' }, props.children));
+}
+
+function LgRange(props) {
+  const React = require('react');
+  const h = React.createElement;
+  return h('div', { className: 'dsh-sea-explore-lg-range' },
+    h('input', {
+      type: 'range', min: props.min, max: props.max, step: props.step, value: props.value,
+      'aria-label': props.title,
+      onChange: (event) => props.onChange(Number(event.target.value)),
+    }),
+    h('span', { className: 'dsh-sea-explore-lg-value' }, String(props.value) + (props.unit || '')));
+}
+
+function LgSwitch(props) {
+  const React = require('react');
+  const h = React.createElement;
+  return h('button', {
+    type: 'button', role: 'switch', 'aria-checked': props.checked ? 'true' : 'false',
+    'aria-label': props.title,
+    className: 'dsh-sea-explore-lg-switch' + (props.checked ? ' is-on' : ''),
+    onClick: () => props.onChange(!props.checked),
+  }, h('span', { className: 'dsh-sea-explore-lg-switch-knob' }));
+}
+
+/** 设置页主体：一个 settings.section 贡献，渲染全部滑杆与开关。 */
+function LiquidGlassSettings(props) {
+  const React = require('react');
+  const h = React.createElement;
+  const t = lgT(props);
+  const [state, setState] = React.useState(readLgSettings);
+  const current = React.useRef(state);
+  current.current = state;
+
+  const commit = (patch) => {
+    let next = { ...current.current, ...patch };
+    // 按引擎量程钳制（bend 的量程随单位走）。
+    const clamp = (key, unit) => {
+      const { min, max } = lgBound(key, unit);
+      next[key] = Math.min(Math.max(next[key], min), max);
+      return next[key];
+    };
+    if ('bendUnit' in patch) {
+      next.bendUnit = next.bendUnit === '%' ? '%' : 'px';
+      next.bend = clamp('bend', next.bendUnit);
+    }
+    if ('bend' in patch) next.bend = clamp('bend', next.bendUnit);
+    for (const key of ['strength', 'blur', 'sat', 'thickness', 'gamma']) {
+      if (key in patch) clamp(key);
+    }
+    current.current = next;
+    setState(next);
+    commitLgSettings(next);
+  };
+
+  const reset = () => {
+    const defaults = LG.LIQUID_GLASS_DEFAULTS || {};
+    const next = {
+      strength: lgNumber(defaults.strength, 2.5),
+      blur: lgNumber(defaults.blur, 1),
+      sat: lgNumber(defaults.sat, 180),
+      bend: lgNumber(defaults.bend, 10),
+      bendUnit: 'px',
+      thickness: lgNumber(defaults.thickness, 5),
+      gamma: lgNumber(defaults.gamma, 2),
+      light: true,
+      jelly: true,
+    };
+    current.current = next;
+    setState(next);
+    commitLgSettings(next);
+  };
+
+  const bendBounds = lgBound('bend', state.bendUnit);
+  const rangeRow = (key, unit) => {
+    const b = lgBound(key);
+    return h(LgRow, { key, title: t('liquidGlass' + key[0].toUpperCase() + key.slice(1)),
+      desc: t('liquidGlass' + key[0].toUpperCase() + key.slice(1) + 'Desc') },
+      h(LgRange, {
+        title: t('liquidGlass' + key[0].toUpperCase() + key.slice(1)),
+        min: b.min, max: b.max, step: b.step, value: state[key], unit,
+        onChange: (value) => commit({ [key]: value }),
+      }));
+  };
+
+  const children = [
+    h('style', { key: 'css' }, LG_SETTINGS_CSS),
+    h('div', { className: 'dsh-sea-explore-lg-head', key: 'head' },
+      h('div', { className: 'dsh-sea-explore-lg-title' }, t('liquidGlass')),
+      h('button', { type: 'button', className: 'dsh-sea-explore-lg-reset', onClick: reset }, t('liquidGlassReset'))),
+  ];
+  if (LG.LIQUID_GLASS_BLOCKED_BY_GPU_PREFERENCE) {
+    children.push(h('div', { className: 'dsh-sea-explore-lg-note', key: 'note' }, t('liquidGlassUnavailable')));
+  }
+  children.push(rangeRow('strength'));
+  // 折射面距离：滑杆 + px / % 分段切换。
+  children.push(h(LgRow, { key: 'bend', title: t('liquidGlassBend'), desc: t('liquidGlassBendDesc') },
+    h(LgRange, {
+      title: t('liquidGlassBend'), min: bendBounds.min, max: bendBounds.max, step: bendBounds.step,
+      value: state.bend, unit: state.bendUnit,
+      onChange: (value) => commit({ bend: value }),
+    }),
+    h('div', { className: 'dsh-sea-explore-lg-seg', key: 'unit' },
+      h('button', {
+        type: 'button', 'aria-pressed': state.bendUnit === 'px' ? 'true' : 'false',
+        onClick: () => commit({ bendUnit: 'px' }),
+      }, t('liquidGlassBendUnitPx')),
+      h('button', {
+        type: 'button', 'aria-pressed': state.bendUnit === '%' ? 'true' : 'false',
+        onClick: () => commit({ bendUnit: '%' }),
+      }, t('liquidGlassBendUnitPercent')))));
+  children.push(rangeRow('thickness'));
+  children.push(rangeRow('gamma'));
+  children.push(rangeRow('blur'));
+  children.push(rangeRow('sat'));
+  children.push(h(LgRow, { key: 'light', title: t('liquidGlassLight'), desc: t('liquidGlassLightDesc') },
+    h(LgSwitch, { title: t('liquidGlassLight'), checked: state.light, onChange: (value) => commit({ light: value }) })));
+  children.push(h(LgRow, { key: 'jelly', title: t('liquidGlassJelly'), desc: t('liquidGlassJellyDesc') },
+    h(LgSwitch, { title: t('liquidGlassJelly'), checked: state.jelly, onChange: (value) => commit({ jelly: value }) })));
+
+  return h('div', { className: 'dsh-sea-explore-lg' }, ...children);
+}
+
+/** 设置页导航图标（水滴）。 */
+function LiquidGlassSectionIcon(props) {
+  const React = require('react');
+  const h = React.createElement;
+  const size = props && props.size ? props.size : 16;
+  return h('svg', {
+    width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+    stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
+    'stroke-linejoin': 'round', 'aria-hidden': true,
+  }, h('path', { d: 'M12 2.5c3.2 4 6.5 7.6 6.5 11.2A6.5 6.5 0 0 1 5.5 13.7C5.5 10.1 8.8 6.5 12 2.5Z' }));
+}
+
 /* ---------------------------------------------------------------- 注册 */
 
 return {
-  inject: ['slots'],
+  inject: ['slots', 'locale'],
   apply(ctx) {
     const theme = ctx.get('theme');
+    const locale = ctx.get('locale');
 
     // 重载清理：清空上一轮遗留的同名 filter，避免 lg-N 冲突导致
     // 滤镜缩减/错位；并建立跨重载幂等的光效安装标记。
@@ -900,5 +1179,34 @@ return {
       const React = require('react');
       return React.createElement(GlassDriver);
     })), 'dsh-sea-explore-glass-driver');
+
+    // DSH 设置页：液态玻璃参数。字典走 Client locale 服务，槽位用 locale 选项
+    // 让每行拿到 t；section 的 id 与 icon 贡献的 id 必须一致，否则图标不显示。
+    if (locale !== undefined && typeof locale.register === 'function') {
+      try {
+        ctx.effect(
+          () => locale.register(LG_SETTINGS_NS, LG_SETTINGS_DICT),
+          'dsh-sea-explore-settings-dictionaries',
+        );
+      } catch (error) { /* 已有同 ns 字典时保留现有内容 */ }
+    }
+    // 导航标签用绑定后的 t，跟随应用内语言切换；locale 服务缺席时退回 navigator 判定。
+    let sectionLabel = (key) => lgT(null)(key);
+    if (locale !== undefined && typeof locale.bind === 'function') {
+      try { sectionLabel = locale.bind(LG_SETTINGS_NS); } catch (error) { /* 保留兜底 */ }
+    }
+    ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section',
+      id: 'dsh-sea-explore-liquid-glass',
+      order: 80,
+      label: () => sectionLabel('liquidGlass'),
+      locale: LG_SETTINGS_NS,
+      children: { 'dsh-sea-explore-liquid-glass.item': { kind: 'list', scope: 'root' } },
+    }, LiquidGlassSettings)), 'dsh-sea-explore-settings-section');
+
+    ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+      name: 'settings.section.icon',
+      id: 'dsh-sea-explore-liquid-glass',
+    }, LiquidGlassSectionIcon)), 'dsh-sea-explore-settings-icon');
   },
 };

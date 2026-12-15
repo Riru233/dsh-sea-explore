@@ -17,7 +17,7 @@ check('inline code target defined', /selector: INLINE_CODE, light: true, mark: '
 check('inline code mark in reset list', /'\[data-shino-inline-code\]'/.test(code))
 check('inline code mark in stripGlass', /removeAttribute\('data-shino-inline-code'\)/.test(code))
 check('inline code glass CSS', /\[data-shino-inline-code\]\[data-shino-glass\] \{\s*background: color-mix/.test(code))
-check('inline code in unified edge CSS', /\[data-shino-inline-code\],/.test(code))
+check('glass edge unified on [data-glass]', /\[data-glass\]\{[\s\S]{0,120}?box-shadow: 0px 8px 16px rgba\(40,40,40,0\.2\)/.test(code))
 check('inline code outline inset', /\[data-shino-inline-code\]\[data-shino-glass\] \{[\s\S]{0,160}?outline-offset: -1px/.test(code))
 
 function makeDom () {

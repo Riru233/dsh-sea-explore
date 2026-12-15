@@ -21,7 +21,7 @@ const checks = {
 
   // 产物框已恢复玻璃；用户气泡排除
   'presented-file IS a glass target': s.includes("selector: '[data-presented-file]'"),
-  'presented-file edge shared rule': /data-presented-file\]\[data-shino-glass\][^{]*\{[\s\S]{0,200}?outline: 1px solid rgba\(35, 35, 35, 0\.3\)/.test(s),
+  'glass edge shared rule on [data-glass]': /\[data-glass\]\{[\s\S]{0,160}?outline: 1px solid rgba\(35,35,35,0\.3\)/.test(s),
   'presented-file translucent fill': s.includes('--dsw-alias-card-fill) 26%'),
   'presented-file hover translucent': s.includes('--dsw-alias-card-fill-hover) 38%'),
   'presented-file tile translucent': s.includes('--dsw-alias-card-tile-fill) 30%'),
@@ -30,7 +30,7 @@ const checks = {
 
   // 产物改动展示卡：[data-changed-files]，头部只稍微加透明度
   'changed-files IS a glass target': s.includes("selector: '[data-changed-files]'"),
-  'changed-files edge shared rule': /data-changed-files\]\[data-shino-glass\][^{]*\{[\s\S]{0,200}?outline: 1px solid rgba\(35, 35, 35, 0\.3\)/.test(s),
+  'changed-files still marked as glass': /selector: '\[data-changed-files\]'/.test(s),
   'changed-files card translucent': /\[data-changed-files\]\[data-shino-glass\] \{[\s\S]{0,120}?--dsw-alias-bg-layer-1\) 34%/.test(s),
   'changed-files header slightly translucent': /\[data-changed-files\]\[data-shino-glass\] > \[class\*="header"\] \{[\s\S]{0,140}?--dsw-alias-card-fill\) 70%/.test(s),
   'changed-files header hover translucent': /--dsw-alias-card-fill-hover\) 78%/.test(s),
@@ -40,7 +40,8 @@ const checks = {
     return card && head && Number(head[1]) > Number(card[1])
   })(),
 
-  'unified outline single decl': [...s.matchAll(/outline:\s*1px solid rgba\(35, 35, 35, 0\.3\)/g)].length === 2,
+  'unified edge single rule': (s.match(/\[data-glass\]\{/g) || []).length === 1
+    && [...s.matchAll(/outline:\s*1px solid rgba\(35,35,35,0\.3\)/g)].length === 1,
   'no dark outline override': !s.includes('outline-color: rgba(255, 255, 255'),
   // 八个玻璃目标：composer / bubble / presented / menu / codeblock / modal / guide / newsession
   'eight glass targets registered': (() => {

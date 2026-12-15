@@ -20,7 +20,7 @@ const checks = {
   'url(#lg-) check': s.includes("indexOf('url(#')"),
   'ancestor filter set none important': s.includes("setProperty('backdrop-filter', 'none', 'important')"),
   'reduced motion guard intact': s.includes('prefers-reduced-motion: reduce'),
-  'unified outline decls': [...s.matchAll(/outline:\s*1px solid rgba\(35, 35, 35, 0\.3\)/g)].length === 2,
+  'unified [data-glass] edge rule': /\[data-glass\]\{[\s\S]{0,160}?outline: 1px solid rgba\(35,35,35,0\.3\)/.test(s),
   'all timing intact': s.includes('shino-menu-item-in 0.3s') && s.includes('var(--shino-menu-index, 0) * 0.1s'),
 }
 
