@@ -32,11 +32,11 @@ const checks = {
   'changed-files IS a glass target': s.includes("selector: '[data-changed-files]'"),
   'changed-files still marked as glass': /selector: '\[data-changed-files\]'/.test(s),
   'changed-files card translucent': /\[data-changed-files\]\[data-shino-glass\] \{[\s\S]{0,120}?--dsw-alias-bg-layer-1\) 34%/.test(s),
-  'changed-files header slightly translucent': /\[data-changed-files\]\[data-shino-glass\] > \[class\*="header"\] \{[\s\S]{0,140}?--dsw-alias-card-fill\) 70%/.test(s),
-  'changed-files header hover translucent': /--dsw-alias-card-fill-hover\) 78%/.test(s),
+  'changed-files header translucent': /\[data-changed-files\] \.HOHHba_header,[\s\S]{0,300}?--dsw-alias-card-fill\) 60%/.test(s),
+  'changed-files header hover translucent': /HOHHba_header:hover[\s\S]{0,300}?--dsw-alias-card-fill-hover\) 68%/.test(s),
   'changed-files header more opaque than card': (() => {
     const card = /\[data-changed-files\]\[data-shino-glass\] \{[\s\S]{0,120}?--dsw-alias-bg-layer-1\) (\d+)%/.exec(s)
-    const head = /\[data-changed-files\]\[data-shino-glass\] > \[class\*="header"\] \{[\s\S]{0,140}?--dsw-alias-card-fill\) (\d+)%/.exec(s)
+    const head = /\[data-changed-files\] \.HOHHba_header,[\s\S]{0,300}?--dsw-alias-card-fill\) (\d+)%/.exec(s)
     return card && head && Number(head[1]) > Number(card[1])
   })(),
 

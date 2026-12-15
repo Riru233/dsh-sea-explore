@@ -189,6 +189,28 @@ const REFRACT_FOCUS_RATIO = 0.5;
 // 圆角弧区沿「点到弧心」的方向 → 顶点上是斜向折射（45° 附近正好是 45° 斜向）。
 // 不用「指向元素中心」的向量：那个向量在直边靠近顶点时会带上切向分量，把直边也扭成斜的。
 // 取样深度的上限另有算（要「到弧心的距离」，不是这里的 h），见 buildDisplacementMap。
+// 读取元素计算后的圆角（px），供滤镜的 SDF 与渐变边框共用。
+// 不能只 parseFloat(getComputedStyle(el).borderRadius)：简写可能是四角不同的值或百分比，
+// 只取第一项会让滤镜圆角与容器圆角错位。这里分别读四个角，取能贴合四角的最大值
+// （再按半个短边封顶），使滤镜的透明/高光边界不会切进任何一角的实底。
+// data-glass-radius 可覆盖（数值 px），用于容器圆角与可见表面不一致的情况（如内层滤镜层）。
+const glassRadiusOf = (el: HTMLElement, w: number, h: number) => {
+  const override = parseFloat(el.dataset.glassRadius ?? "");
+  if (Number.isFinite(override) && override >= 0) return Math.min(override, w / 2, h / 2);
+  const cs = getComputedStyle(el);
+  const read = (value: string) => {
+    const n = parseFloat(value);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const max = Math.max(
+    read(cs.borderTopLeftRadius),
+    read(cs.borderTopRightRadius),
+    read(cs.borderBottomLeftRadius),
+    read(cs.borderBottomRightRadius),
+  );
+  return Math.min(max, w / 2, h / 2);
+};
+
 const roundedRectNormal = (x: number, y: number, hw: number, hh: number, r: number) => {
   const qx = Math.abs(x) - hw + r,
     qy = Math.abs(y) - hh + r;
@@ -514,10 +536,10 @@ export const makeGlass = (el: HTMLElement) => {
       // 放大镜系数（data-glass-len）：未设置就是 1，位移图里那一项恒为 0，等于没有。
       const effLens = this.lenOverride ?? 1;
       const lensOn = effLens !== 1;
+      let radius = 0;
       if (curFilter && curFeImage && curFeDisp && curEdge) {
-        const cs = getComputedStyle(el);
-        let radius = parseFloat(cs.borderRadius) || 0;
-        radius = Math.min(radius, w / 2, h / 2);
+        // 与容器圆角严格对齐：四角计算值 + 单元素覆盖，见 glassRadiusOf。
+        radius = glassRadiusOf(el, w, h);
         curFilter.setAttribute("width", String(w));
         curFilter.setAttribute("height", String(h));
         curFeImage.setAttribute("width", String(w));
@@ -567,7 +589,8 @@ export const makeGlass = (el: HTMLElement) => {
       }
       this.builtW = w;
       this.builtH = h;
-      this.builtKey = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+      // 圆角进指纹：容器圆角变化后必须重建成图，否则位移图与渐变边框仍按旧圆角画。
+      this.builtKey = `${w}x${h}|${radius}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
       this.builtAt = performance.now();
     },
     // 长宽变化的节流入口：窗口内只排一次尾补（窗口到期才成图），窗口已过则同步成图。
@@ -626,8 +649,10 @@ export const makeGlass = (el: HTMLElement) => {
       // lib.dom 没有 webkitBackdropFilter，用 setProperty 写 -webkit 别名，保持原来的双写行为。
       el.style.setProperty("-webkit-backdrop-filter", backdrop);
       if (!curFilter || !curFeImage || !curFeDisp || !curEdge) return;
-      const key = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
-      if (key === this.builtKey) return; // 尺寸与建图参数都没变，无事可做
+      const radiusKey = glassRadiusOf(el, w, h);
+      // 圆角也要进 key：容器圆角变了必须重画，否则滤镜框与容器边缘错位。
+      const key = `${w}x${h}|${radiusKey}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+      if (key === this.builtKey) return; // 尺寸、圆角与建图参数都没变，无事可做
       // 折射关着也要走一次 rebuild：边框图在里面生成。贵的那步（逐像素成图 + PNG 编码）
       // 由 rebuild 自己按折射开关跳过，这里不再拦。
       // 尺寸变了 → 节流重建（modal 动画 resize 不再每帧逐像素画）；同尺寸只是参数变 → 即时重建。
@@ -636,6 +661,17 @@ export const makeGlass = (el: HTMLElement) => {
     },
   };
   new ResizeObserver(() => g.update()).observe(el);
+  // 圆角变化不伴随尺寸变化（主题/圆角切换、class 变化），ResizeObserver 不会触发。
+  // 补一个属性观察器，只在计算圆角真的变了时才重画，避免 update() 写 style 造成自激循环。
+  let radiusAttrFrame = 0;
+  let lastRadiusKey = "";
+  new MutationObserver(() => {
+    if (radiusAttrFrame) return;
+    const r = glassRadiusOf(el, el.offsetWidth, el.offsetHeight);
+    if (r === lastRadiusKey) return;
+    lastRadiusKey = r;
+    radiusAttrFrame = requestAnimationFrame(() => { radiusAttrFrame = 0; g.update(); });
+  }).observe(el, { attributes: true, attributeFilter: ["style", "class", "data-glass-radius"] });
   // 建完立刻写一次 backdrop-filter：ResizeObserver 的首次回调虽然也在首帧绘制前，但它替不在场
   // 尺寸（display:none 刚转出来、入场动画里刚插入的弹层）会晚一帧，那一帧里元素是「没有玻璃」的。
   // 这次同步写让「挂上即生效」，observer 之后的回调因指纹相同直接返回。

@@ -187,6 +187,22 @@ window.__ModuleLoader__.load({
         };
         var EDGE_NORMAL_SOFT = 1.5;
         var REFRACT_FOCUS_RATIO = 0.5;
+        var glassRadiusOf = (el, w, h) => {
+          const override = parseFloat(el.dataset.glassRadius ?? "");
+          if (Number.isFinite(override) && override >= 0) return Math.min(override, w / 2, h / 2);
+          const cs = getComputedStyle(el);
+          const read = (value) => {
+            const n = parseFloat(value);
+            return Number.isFinite(n) && n > 0 ? n : 0;
+          };
+          const max = Math.max(
+            read(cs.borderTopLeftRadius),
+            read(cs.borderTopRightRadius),
+            read(cs.borderBottomLeftRadius),
+            read(cs.borderBottomRightRadius)
+          );
+          return Math.min(max, w / 2, h / 2);
+        };
         var roundedRectNormal = (x, y, hw, hh, r) => {
           const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r;
           const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1;
@@ -379,10 +395,9 @@ window.__ModuleLoader__.load({
               const effGamma = this.gammaOverride ?? global.gamma;
               const effLens = this.lenOverride ?? 1;
               const lensOn = effLens !== 1;
+              let radius = 0;
               if (curFilter && curFeImage && curFeDisp && curEdge) {
-                const cs = getComputedStyle(el);
-                let radius = parseFloat(cs.borderRadius) || 0;
-                radius = Math.min(radius, w / 2, h / 2);
+                radius = glassRadiusOf(el, w, h);
                 curFilter.setAttribute("width", String(w));
                 curFilter.setAttribute("height", String(h));
                 curFeImage.setAttribute("width", String(w));
@@ -421,7 +436,7 @@ window.__ModuleLoader__.load({
               }
               this.builtW = w;
               this.builtH = h;
-              this.builtKey = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+              this.builtKey = `${w}x${h}|${radius}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
               this.builtAt = performance.now();
             },
             // 长宽变化的节流入口：窗口内只排一次尾补（窗口到期才成图），窗口已过则同步成图。
@@ -470,13 +485,26 @@ window.__ModuleLoader__.load({
               el.style.backdropFilter = backdrop;
               el.style.setProperty("-webkit-backdrop-filter", backdrop);
               if (!curFilter || !curFeImage || !curFeDisp || !curEdge) return;
-              const key = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+              const radiusKey = glassRadiusOf(el, w, h);
+              const key = `${w}x${h}|${radiusKey}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
               if (key === this.builtKey) return;
               if (w !== this.builtW || h !== this.builtH) this.scheduleRebuild();
               else this.rebuild();
             }
           };
           new ResizeObserver(() => g.update()).observe(el);
+          let radiusAttrFrame = 0;
+          let lastRadiusKey = "";
+          new MutationObserver(() => {
+            if (radiusAttrFrame) return;
+            const r = glassRadiusOf(el, el.offsetWidth, el.offsetHeight);
+            if (r === lastRadiusKey) return;
+            lastRadiusKey = r;
+            radiusAttrFrame = requestAnimationFrame(() => {
+              radiusAttrFrame = 0;
+              g.update();
+            });
+          }).observe(el, { attributes: true, attributeFilter: ["style", "class", "data-glass-radius"] });
           g.update();
           glasses.set(el, g);
           return g;
@@ -1069,7 +1097,7 @@ window.__ModuleLoader__.load({
         //    元素仍指向刚被清空的旧 filter id → 滤镜不生效/错位。
         const marks = [
           '[data-shino-glass]', '[data-shino-card]', '[data-shino-menu-surface]',
-          '[data-shino-code-block]', '[data-shino-guide-entry]',
+          '[data-shino-code-block]', '[data-shino-changed-header]', '[data-shino-guide-entry]',
           '[data-shino-question-card]', '[data-shino-plan-body]', '[data-shino-inline-code]',
           '[data-shino-card-filter]', '[data-glass]',
         ];
@@ -1233,19 +1261,25 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-alias-card-tile-fill) 30%, transparent) !important;
       }
 
-      /* 产物改动展示卡。 */
+      /* 产物改动展示卡。单产物（data-single）时卡片里只有 header，header 自己铺满
+         --changes-fill 实色会盖住整张卡的玻璃，所以 header 必须独立透明化并单独挂玻璃。 */
       [data-changed-files][data-shino-glass] {
         background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 34%, transparent) !important;
       }
 
-      [data-changed-files][data-shino-glass] > [class*="header"] {
-        background: color-mix(in srgb, var(--dsw-alias-card-fill) 70%, transparent) !important;
+      [data-changed-files] .HOHHba_header,
+      [data-changed-files] [class*="_header"],
+      [data-changed-files] button[class*="header"] {
+        background: color-mix(in srgb, var(--dsw-alias-card-fill) 60%, transparent) !important;
         transition: background-color 120ms ease;
       }
 
-      [data-changed-files][data-shino-glass] > [class*="header"]:hover,
-      [data-changed-files][data-shino-glass] > [class*="header"]:focus-visible {
-        background: color-mix(in srgb, var(--dsw-alias-card-fill-hover) 78%, transparent) !important;
+      [data-changed-files] .HOHHba_header:hover,
+      [data-changed-files] .HOHHba_header:focus-visible,
+      [data-changed-files] [class*="_header"]:hover,
+      [data-changed-files] [class*="_header"]:focus-visible,
+      [data-changed-files] button[class*="header"]:hover {
+        background: color-mix(in srgb, var(--dsw-alias-card-fill-hover) 68%, transparent) !important;
       }
 
       [data-changed-files][data-shino-glass] [class*="tile"] {
@@ -1573,6 +1607,11 @@ window.__ModuleLoader__.load({
         { selector: MENU_GLASS_LAYER, light: false, menuLayer: true },
         { selector: '[data-presented-file]', light: true },
         { selector: '[data-changed-files]', light: true },
+        // 产物改动卡的 header：单产物（data-single）时它是卡内唯一可见表面，
+        // 宿主给它铺了实色 --changes-fill；这里只打标记让 CSS 透明化它，不再额外挂 data-glass
+        // （避免按钮上叠加一层位移滤镜/光效，交互件由卡片本身的玻璃负责）。
+        // 用稳定的宿主类名（ChangedFiles / FileDiff 的 *_header），不用宽泛的 [class*="header"]。
+        { selector: '[data-changed-files] .HOHHba_header, [data-changed-files] [class*="_header"]', light: false, mark: 'data-shino-changed-header', noGlass: true },
         { selector: CODE_BLOCK, light: true, mark: 'data-shino-code-block', deepest: true },
         { selector: QUESTION_CARD, light: true, mark: 'data-shino-question-card' },
         { selector: REPLY_BUBBLE, light: true },
@@ -1624,6 +1663,9 @@ window.__ModuleLoader__.load({
             if (!insideFlow && el.querySelector(flowSel) !== null) continue;
             if (target.mark !== undefined) el.setAttribute(target.mark, '');
 
+            // noGlass：只打标记供 CSS 透明化，不挂 data-glass，也不做位移滤镜/光效。
+            if (target.noGlass === true) continue;
+
             let glassHost = el
             if (target.filterLayer === true) {
               glassHost = insertFilterLayer(el)
@@ -1674,6 +1716,7 @@ window.__ModuleLoader__.load({
         el.removeAttribute('data-glass');
         el.removeAttribute('data-glass-light');
         el.removeAttribute('data-shino-code-block');
+        el.removeAttribute('data-shino-changed-header');
         el.removeAttribute('data-shino-guide-entry');
         el.removeAttribute('data-shino-question-card');
         el.removeAttribute('data-shino-plan-body');

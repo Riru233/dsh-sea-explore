@@ -172,6 +172,22 @@ var __ShinoLiquidGlass = (() => {
   };
   var EDGE_NORMAL_SOFT = 1.5;
   var REFRACT_FOCUS_RATIO = 0.5;
+  var glassRadiusOf = (el, w, h) => {
+    const override = parseFloat(el.dataset.glassRadius ?? "");
+    if (Number.isFinite(override) && override >= 0) return Math.min(override, w / 2, h / 2);
+    const cs = getComputedStyle(el);
+    const read = (value) => {
+      const n = parseFloat(value);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const max = Math.max(
+      read(cs.borderTopLeftRadius),
+      read(cs.borderTopRightRadius),
+      read(cs.borderBottomLeftRadius),
+      read(cs.borderBottomRightRadius)
+    );
+    return Math.min(max, w / 2, h / 2);
+  };
   var roundedRectNormal = (x, y, hw, hh, r) => {
     const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r;
     const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1;
@@ -364,10 +380,9 @@ var __ShinoLiquidGlass = (() => {
         const effGamma = this.gammaOverride ?? global.gamma;
         const effLens = this.lenOverride ?? 1;
         const lensOn = effLens !== 1;
+        let radius = 0;
         if (curFilter && curFeImage && curFeDisp && curEdge) {
-          const cs = getComputedStyle(el);
-          let radius = parseFloat(cs.borderRadius) || 0;
-          radius = Math.min(radius, w / 2, h / 2);
+          radius = glassRadiusOf(el, w, h);
           curFilter.setAttribute("width", String(w));
           curFilter.setAttribute("height", String(h));
           curFeImage.setAttribute("width", String(w));
@@ -406,7 +421,7 @@ var __ShinoLiquidGlass = (() => {
         }
         this.builtW = w;
         this.builtH = h;
-        this.builtKey = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+        this.builtKey = `${w}x${h}|${radius}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
         this.builtAt = performance.now();
       },
       // 长宽变化的节流入口：窗口内只排一次尾补（窗口到期才成图），窗口已过则同步成图。
@@ -455,13 +470,26 @@ var __ShinoLiquidGlass = (() => {
         el.style.backdropFilter = backdrop;
         el.style.setProperty("-webkit-backdrop-filter", backdrop);
         if (!curFilter || !curFeImage || !curFeDisp || !curEdge) return;
-        const key = `${w}x${h}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
+        const radiusKey = glassRadiusOf(el, w, h);
+        const key = `${w}x${h}|${radiusKey}|${this.strength}|${this.zoom}|${effGlobalStrength}|${bendPx}|${effThickness}|${effGamma}|${effLens}`;
         if (key === this.builtKey) return;
         if (w !== this.builtW || h !== this.builtH) this.scheduleRebuild();
         else this.rebuild();
       }
     };
     new ResizeObserver(() => g.update()).observe(el);
+    let radiusAttrFrame = 0;
+    let lastRadiusKey = "";
+    new MutationObserver(() => {
+      if (radiusAttrFrame) return;
+      const r = glassRadiusOf(el, el.offsetWidth, el.offsetHeight);
+      if (r === lastRadiusKey) return;
+      lastRadiusKey = r;
+      radiusAttrFrame = requestAnimationFrame(() => {
+        radiusAttrFrame = 0;
+        g.update();
+      });
+    }).observe(el, { attributes: true, attributeFilter: ["style", "class", "data-glass-radius"] });
     g.update();
     glasses.set(el, g);
     return g;

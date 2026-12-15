@@ -149,7 +149,7 @@ const changedCard = d.getElementById('changed-files')
 const changedHeader = d.getElementById('changed-header')
 const changedList = d.getElementById('changed-list')
 check('changed-files card has glass marker', changedCard.getAttribute('data-shino-glass') !== null)
-check('changed-files header NOT separately glassed', changedHeader.getAttribute('data-shino-glass') === null)
+check('changed-files header marked but NOT data-glass', changedHeader.getAttribute('data-shino-changed-header') !== null && changedHeader.getAttribute('data-glass') === null)
 check('changed-files list NOT separately glassed', changedList.getAttribute('data-shino-glass') === null)
 
 // 会话头部玻璃岛：只有 conversation header（带 leading 子）命中，pageHead 不误伤
