@@ -183,7 +183,7 @@ header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-gl
   max-width: 800px !important;
   margin: 10px auto !important;
   border-radius: 20px !important;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 30%, transparent) !important;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 50%, transparent) !important;
   z-index: 40 !important;
   box-sizing: border-box !important;
 }
@@ -206,7 +206,7 @@ header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-gl
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: color-mix(in srgb, var(--dsw-specific-input-major) 22%, transparent) !important;
+  background: color-mix(in srgb, var(--dsw-specific-input-major) 50%, transparent) !important;
 }
 
 /* 用户消息气泡：半透明底。 */
@@ -251,6 +251,20 @@ body[data-ds-dark-theme] [data-message-bubble][data-shino-glass] {
 [data-changed-files] [class*="_header"]:focus-visible,
 [data-changed-files] button[class*="header"]:hover {
   background: color-mix(in srgb, var(--dsw-alias-card-fill-hover) 68%, transparent) !important;
+}
+/* 侧边栏「新会话」按钮。 */
+button[class*="_newSession"] {
+  color: #fff;
+  background: linear-gradient(to bottom, #9cafd788 10%, #316faf88, #47cbfa44 70%);
+  box-shadow: inset 0 -2px 2px #47cbfaaa,inset 0 1px 3px #677fb1;
+  transition: all 0.3s ease-out;
+  border-radius: 38px;
+}
+
+button[class*="_newSession"]:hover {
+  color: #fff;
+  background: linear-gradient(to bottom, #9cafd755 10%, #316faf55, #47cbfa55 70%);
+  box-shadow: inset 0 -2px 2px #47cbfaaa,inset 0 1px 3px #677fb1;
 }
 
 [data-changed-files][data-shino-glass] [class*="tile"] {
@@ -366,21 +380,12 @@ body[data-ds-dark-theme] [role="dialog"][aria-modal="true"][data-shino-glass] {
 /* 右侧栏引导页入口按钮。 */
 [data-sidebar-right-guide-entry][data-shino-glass],
 [data-shino-guide-entry][data-shino-glass] {
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 30%, transparent) !important;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 50%, transparent) !important;
 }
 
 [data-sidebar-right-guide-entry][data-shino-glass]:hover,
 [data-shino-guide-entry][data-shino-glass]:hover {
   background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 60%, transparent) !important;
-}
-
-/* 侧边栏「新会话」按钮。 */
-[data-shino-new-session][data-shino-glass] {
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 26%, transparent) !important;
-}
-
-[data-shino-new-session][data-shino-glass]:hover {
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 40%, transparent) !important;
 }
 
 /* 中间列薄纱：覆盖所有主面板页面。 */
