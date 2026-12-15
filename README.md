@@ -109,6 +109,12 @@ composer's glass is not lost when a menu opens.
 `LIQUID_GLASS_BLOCKED_BY_GPU_PREFERENCE` (localStorage `gpu_preference` =
 `low-power`) suppresses the whole effect.
 
+The composer seat (host `.composerSeat`, selected through the stable
+`[data-composer-seat]` attribute in both active phases) is painted with the
+gradient `linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-base)
+0%, transparent) 50%, var(--dsw-alias-bg-base))` so the transcript fades out
+into the input area.
+
 The visual edge treatment is a single rule: `[data-glass]{ box-shadow: 0px 8px
 16px rgba(40,40,40,0.2); outline: 1px solid rgba(35,35,35,0.3); }`. Because the
 engine marks every glass surface with `data-glass` (including the composer's

@@ -209,6 +209,19 @@ header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-gl
   background: color-mix(in srgb, var(--dsw-specific-input-major) 50%, transparent) !important;
 }
 
+/* 输入区座位（宿主的 composerSeat，稳定属性 [data-composer-seat]；对应
+   .an3WzG_root[data-phase=active] :where(:scope,*) .an3WzG_composerSeat 与
+   .an3WzG_embeddedBody[data-content-phase=active] …）：前半透明、后半实底，
+   让聊天记录自然淡出到输入框区域。 */
+[data-phase="active"] [data-composer-seat],
+[data-content-phase="active"] [data-composer-seat] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-bg-base) 0%, transparent) 50%,
+    var(--dsw-alias-bg-base)
+  ) !important;
+}
+
 /* 用户消息气泡与 dsh-easyrewrite 的用户信息气泡：同一套半透明底，保持一致。 */
 [data-message-bubble][data-shino-glass],
 [data-dsh-easyrewrite] > .dsh-easyrewrite-bubble {
@@ -432,6 +445,10 @@ body[data-ds-dark-theme] [class$="centerCol"] {
   [data-conversation-content],
   [class*="centerCol_"],
   [class$="centerCol"] {
+    background: var(--dsw-alias-bg-base) !important;
+  }
+  [data-phase="active"] [data-composer-seat],
+  [data-content-phase="active"] [data-composer-seat] {
     background: var(--dsw-alias-bg-base) !important;
   }
   [class*="frame"]:has(> [class*="centerCol"]) {
