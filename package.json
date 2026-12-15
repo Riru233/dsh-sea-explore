@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Injects a live session-status strip below the composer in the DeepSeek Harness web UI.",
+  "description": "Liquid glass on DeepSeek Harness chat surfaces with a transparent sidebar and title bar.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

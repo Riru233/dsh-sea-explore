@@ -27,7 +27,7 @@ check('token rule not on :root (body defines it)',
 check('inline important pinned at factory time',
   /document\.body\.style\.setProperty\('--dsw-specific-sidebar-fill', 'transparent', 'important'\)/.test(code))
 check('keepChromeTransparent guard exists', code.includes('function keepChromeTransparent()'))
-check('guard called each paint', /keepChromeTransparent\(\);[\s\S]{0,120}?菜单/.test(code))
+check('guard called each paint', /function paintGlass\(root\) \{[\s\S]{0,400}?keepChromeTransparent\(\);/.test(code))
 check('dispose restores prior token', /removeProperty\('--dsw-specific-sidebar-fill'\)/.test(code))
 check('window leading buttons transparent', /\[data-shell-leading\] button[\s\S]{0,160}?background: transparent !important/.test(code))
 check('chrome style has cleanup', /style\.remove\(\);/.test(code)
