@@ -1228,10 +1228,22 @@ window.__ModuleLoader__.load({
         background: transparent !important;
       }
 
-      /* AI 工作时输入框卡片的蓝色呼吸光。宿主用 [data-streaming] 标记正在流式输出的
-         助手消息，用 [data-session-panel-toggle][data-running] 标记仍有工作在跑；
-         GlassDriver 把任一状态同步成 body 上的类，这里只按类切换动画。 */
+      /* AI 运作时输入框卡片的呼吸光：思考（reasoning running）保持蓝色，其余运作
+         （流式回答 / 命令与工具调用 / 会话面板工作）用白光。GlassDriver 把宿主状态
+         同步成 body 上的 working 类，思考时再加 thinking 类；这里只按类切换动画。 */
       body.dsh-sea-explore-ai-working [data-composer-card][data-shino-card] {
+        animation: dsh-sea-explore-ai-breathe-white 1.8s ease-in-out infinite;
+      }
+      @keyframes dsh-sea-explore-ai-breathe-white {
+        0%, 100% {
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 10px 2px rgba(255, 255, 255, 0.12);
+        }
+        50% {
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8), 0 0 24px 6px rgba(255, 255, 255, 0.4);
+        }
+      }
+      /* thinking 规则放在 working 之后，同特异性下覆盖成蓝色。 */
+      body.dsh-sea-explore-ai-thinking [data-composer-card][data-shino-card] {
         animation: dsh-sea-explore-ai-breathe 1.8s ease-in-out infinite;
       }
       @keyframes dsh-sea-explore-ai-breathe {
@@ -1245,6 +1257,9 @@ window.__ModuleLoader__.load({
       @media (prefers-reduced-motion: reduce) {
         body.dsh-sea-explore-ai-working [data-composer-card][data-shino-card] {
           animation: none !important;
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 18px 4px rgba(255, 255, 255, 0.3) !important;
+        }
+        body.dsh-sea-explore-ai-thinking [data-composer-card][data-shino-card] {
           box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.6), 0 0 18px 4px rgba(59, 130, 246, 0.3) !important;
         }
       }
@@ -1856,16 +1871,40 @@ window.__ModuleLoader__.load({
       /* ------------------------------------------------ AI 工作状态的呼吸光同步 */
       const AI_WORKING_CLASS = 'dsh-sea-explore-ai-working';
       // 宿主稳定属性：助手消息正在流式输出 / 会话面板里仍有工作运行。
-      const AI_WORKING_SELECTOR = '[data-streaming], [data-session-panel-toggle][data-running]';
+      // 思考应该亮蓝灯；除此之外只要 AI 在运作就亮白灯。
+      const AI_THINKING_SELECTOR = '[data-variant="think"][data-state="running"]';
+      const AI_WORKING_SELECTOR = '[data-sending], [data-streaming], [data-session-panel-toggle][data-running], [data-variant="others"][data-state="running"]';
+      const AI_THINKING_CLASS = 'dsh-sea-explore-ai-thinking';
+      // 阶段切换（思考 → 工具 → 回答）之间宿主标识可能短暂全部消失；灯要保持到
+      // 工作真正结束或被中断，所以用一段时间窗锁存「执行中」，期间任何新信号续期。
+      const AI_GLOW_HOLD_MS = 3000;
+      let aiGlowLastActiveAt = 0;
+      let aiGlowTimer = null;
 
-      /** 把宿主的工作状态折叠成 body 上的一个类名，CSS 只按类名切换动画。 */
+      /** 把宿主状态折叠成 body 上的类名：working 表示 AI 在运作，thinking 表示正在思考。 */
       function syncAiWorkingGlow() {
         if (typeof document === 'undefined' || document.body === null) return;
-        let working = false;
+        let active = false;
+        let thinking = false;
         try {
-          working = document.querySelector(AI_WORKING_SELECTOR) !== null;
-        } catch (error) { working = false; }
+          thinking = document.querySelector(AI_THINKING_SELECTOR) !== null;
+          active = thinking || document.querySelector(AI_WORKING_SELECTOR) !== null;
+        } catch (error) { active = false; thinking = false; }
+
+        const now = Date.now();
+        if (active) aiGlowLastActiveAt = now;
+        const working = active || (aiGlowLastActiveAt > 0 && now - aiGlowLastActiveAt < AI_GLOW_HOLD_MS);
+
+        if (aiGlowTimer !== null) {
+          clearTimeout(aiGlowTimer);
+          aiGlowTimer = null;
+        }
+        if (!active && working && typeof setTimeout === 'function') {
+          aiGlowTimer = setTimeout(syncAiWorkingGlow, AI_GLOW_HOLD_MS + 50);
+        }
+
         document.body.classList.toggle(AI_WORKING_CLASS, working);
+        document.body.classList.toggle(AI_THINKING_CLASS, thinking);
       }
 
       /**
@@ -1903,12 +1942,20 @@ window.__ModuleLoader__.load({
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['data-streaming', 'data-running'],
+            attributeFilter: ['data-streaming', 'data-running', 'data-state'],
           });
           return () => {
             observer.disconnect();
+            if (aiGlowTimer !== null) {
+              clearTimeout(aiGlowTimer);
+              aiGlowTimer = null;
+            }
             if (typeof window !== 'undefined' && window.__dshSeaExploreAiOwner !== ownerToken) return;
-            if (document.body !== null) document.body.classList.remove(AI_WORKING_CLASS);
+            aiGlowLastActiveAt = 0;
+            if (document.body !== null) {
+              document.body.classList.remove(AI_WORKING_CLASS);
+              document.body.classList.remove(AI_THINKING_CLASS);
+            }
           };
         }, []);
 

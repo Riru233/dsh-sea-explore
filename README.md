@@ -27,12 +27,18 @@ no status line.
   client module factory runs, with an element-level CSS fallback; a
   `theme.overrideTokens` layer covers runtime theme updates. All of this is
   CSS/token work — no DOM migration.
-- **AI-working breathing glow** on the composer card: when the host marks an
-  assistant message as streaming (`[data-streaming]`) or work as running
-  (`[data-session-panel-toggle][data-running]`), the input card gets a blue
-  `box-shadow` that breathes in a 1.8 s loop. Reduced-motion users get a static
-  glow instead. The driver mirrors those host attributes onto `<body>` as
-  `dsh-sea-explore-ai-working`; no host DOM is moved.
+- **AI-working breathing glow** on the composer card: as soon as the host marks
+  the turn as executing — `[data-sending]` on the composer button, streaming
+  output, session-level work (`[data-session-panel-toggle][data-running]`), or
+  a running command row — the input card gets a white `box-shadow` breathing in
+  a 1.8 s loop. While the assistant is thinking
+  (`[data-variant="think"][data-state="running"]`) it stays blue instead.
+  The light is latched for the whole execution: brief gaps between the
+  thinking/tool/answer stages keep it on, and it goes out only when no running
+  signal returns within a 3 s hold window (work finished or interrupted).
+  Reduced-motion users get a static glow. The driver mirrors those host
+  attributes onto `<body>` as `dsh-sea-explore-ai-working` and
+  `dsh-sea-explore-ai-thinking`; no host DOM is moved.
 
 Removed from earlier versions: the sidebar navigation-rail DOM migration,
 navigation click delegation, right-click nav menu, collapse/panel memory,
