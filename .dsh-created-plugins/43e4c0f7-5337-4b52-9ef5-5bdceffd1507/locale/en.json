@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Web chat",
+    "description": "Adds a Web chat entry to the left sidebar. Clicking it opens chat.deepseek.com in the main area as a global page, available across sessions. Sign in on that page to use the web chat inside DSH; the site handles its own sign-in and this plugin stores no credentials. Uninstalling the plugin removes the entry and the page. If the site disallows being framed, the web view will stay blank.",
+    "detail": "docs/DETAIL.md"
+  }
+}
