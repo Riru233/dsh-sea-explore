@@ -30,8 +30,9 @@ no status line.
 - **Web chat page**: a global "网页对话" entry in the home sidebar opens
   `chat.deepseek.com` in the main column through a host-approved Electron
   `<webview>` guest (lease acquired via `dshDesktop.browser`), so login works
-  inside DSH and persists. The standalone created plugin is disabled; this is
-  now part of the bundle.
+  inside DSH and persists. The webview is absolutely positioned to fill the
+  whole main panel — no title bar, no half-height page. The standalone created
+  plugin is disabled; this is now part of the bundle.
 - **AI-working breathing glow** on the composer card: as soon as the host marks
   the turn as executing — `[data-sending]` on the composer button, streaming
   output, session-level work (`[data-session-panel-toggle][data-running]`), or

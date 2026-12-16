@@ -17,8 +17,10 @@ check('sidebar panellist slot injected', code.includes("ctx.slots.inject('sideba
 check('main key uses panel id', code.includes('key: WEB_CHAT_PANEL_ID'))
 check('sidebar id uses panel id', code.includes('id: WEB_CHAT_PANEL_ID'))
 check('sidebar label thunk', code.includes("label: () => webChatT('webChatNav')"))
-check('back returns to conversation', code.includes('layout.selectPanel(null)'))
+check('no title bar button', !code.includes('webChatBack)'))
 check('webview via createElement', code.includes("document.createElement('webview')"))
+check('webview absolute inset 0', code.includes("position: 'absolute', inset: '0', width: '100%', height: '100%'"))
+check('root full bleed', code.includes("position: 'relative', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden'"))
 check('lease src form', code.includes("'about:blank#' + reservation.lease"))
 check('partition from lease', code.includes("setAttribute('partition', reservation.partition)"))
 check('allowpopups set', code.includes("setAttribute('allowpopups', '')"))
@@ -73,10 +75,10 @@ plugin.apply(ctx)
 
 const page = registered.find(r => r.key === 'main' && r.opts.key === 'dsh-sea-explore-web-chat')
 check('main panel registered at runtime', page !== undefined)
-check('main inject supplies t and back', (() => {
+check('main inject supplies t', (() => {
   if (!page || typeof page.opts.inject !== 'function') return false
   const injected = page.opts.inject()
-  return typeof injected.t === 'function' && typeof injected.back === 'function'
+  return typeof injected.t === 'function'
 })())
 const entry = registered.find(r => r.key === 'sidebar.panellist' && r.opts.id === 'dsh-sea-explore-web-chat')
 check('sidebar entry registered at runtime', entry !== undefined)

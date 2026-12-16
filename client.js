@@ -2657,7 +2657,6 @@ window.__ModuleLoader__.load({
         const React = require('react');
         const h = React.createElement;
         const t = props && typeof props.t === 'function' ? props.t : (key) => key;
-        const back = props && typeof props.back === 'function' ? props.back : () => {};
         const hostRef = React.useRef(null);
 
         React.useEffect(() => {
@@ -2685,8 +2684,8 @@ window.__ModuleLoader__.load({
             webview.setAttribute('src', 'about:blank#' + reservation.lease);
             webview.setAttribute('aria-label', t('webChatTitle'));
             Object.assign(webview.style, {
-              flex: '1 1 auto', width: '100%', minWidth: '0',
-              height: '100%', minHeight: '0', border: '0', display: 'block',
+              position: 'absolute', inset: '0', width: '100%', height: '100%',
+              minWidth: '0', minHeight: '0', border: '0', display: 'block',
               background: 'var(--dsw-alias-bg-layer-1)',
             });
 
@@ -2712,34 +2711,19 @@ window.__ModuleLoader__.load({
           };
         }, [t]);
 
-        const backButtonStyle = {
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: 26, height: 26, padding: 0,
-          border: '0.5px solid var(--dsw-alias-border-l1)', borderRadius: 6,
-          background: 'transparent', color: 'var(--dsw-alias-label-primary)',
-          cursor: 'pointer', fontSize: 17, lineHeight: 1,
-        };
+        // 没有标题栏：根容器与宿主槽都撑满主面板，webview 绝对定位铺满整个区域。
         return h('div', {
           style: {
-            display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0,
+            position: 'relative', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden',
             background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)',
           },
         },
           h('div', {
-            style: {
-              display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto', minHeight: 44,
-              padding: '0 14px', borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
-              background: 'var(--dsw-alias-bg-layer-1)', fontSize: 13, fontWeight: 600,
-            },
-          },
-            h('button', {
-              type: 'button', onClick: back, title: t('webChatBack'),
-              'aria-label': t('webChatBack'), style: backButtonStyle,
-            }, '\u2039'),
-            h('span', null, t('webChatTitle'))),
-          h('div', {
             ref: hostRef,
-            style: { flex: '1 1 auto', width: '100%', minHeight: 0, display: 'flex', background: 'var(--dsw-alias-bg-layer-1)' },
+            style: {
+              position: 'absolute', inset: 0, width: '100%', height: '100%',
+              display: 'block', background: 'var(--dsw-alias-bg-layer-1)',
+            },
           }));
       }
 
