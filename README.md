@@ -10,7 +10,8 @@ no status line.
 - **Liquid glass** on the composer input, conversation header island, user
   bubbles (including `[data-dsh-easyrewrite] > .dsh-easyrewrite-bubble` user-info bubbles), menus,
   presented/changed-file cards, code blocks, question cards, plan panel, inline
-  code, modals, guide entries, and the new-session button.
+  code (except the turn-error code `code.LOmM4q_turnErrorCode`), modals, guide
+  entries, and the new-session button.
   Host surfaces are made translucent with `color-mix` so the glass has
   something to refract. Menus pop from centre while items stagger in; modals
   pop in on open.

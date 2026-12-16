@@ -634,8 +634,8 @@ const QUESTION_CARD = '[data-question-key] > [class*="_card"], [data-question-ke
 // 计划窗：玻璃挂在 .body 容器上。
 const PLAN_BODY = '[data-testid="todo-panel"] > [class*="_body"]';
 
-// 行内代码（排除代码块内的 code）。
-const INLINE_CODE = 'code:not(pre code):not([data-shino-code-block] code)';
+// 行内代码（排除代码块内的 code，以及回合错误行里的错误码 code）。
+const INLINE_CODE = 'code:not(pre code):not([data-shino-code-block] code):not(.LOmM4q_turnErrorCode)';
 
 // 上下文里用户回答模型提问的那张卡。
 const REPLY_BUBBLE = '[data-question-reply] > div > div';

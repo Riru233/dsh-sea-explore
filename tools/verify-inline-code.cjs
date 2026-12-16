@@ -12,7 +12,8 @@ function check (label, ok, detail) {
   if (!ok) bad++
 }
 
-check('INLINE_CODE selector defined', /const INLINE_CODE = 'code:not\(pre code\):not\(\[data-shino-code-block\] code\)'/.test(code))
+check('INLINE_CODE selector defined', /const INLINE_CODE = 'code:not\(pre code\):not\(\[data-shino-code-block\] code\):not\(\.LOmM4q_turnErrorCode\)'/.test(code))
+check('turn error code excluded', code.includes(':not(.LOmM4q_turnErrorCode)'))
 check('inline code target defined', /selector: INLINE_CODE, light: true, mark: 'data-shino-inline-code'/.test(code))
 check('inline code mark in reset list', /'\[data-shino-inline-code\]'/.test(code))
 check('inline code mark in stripGlass', /removeAttribute\('data-shino-inline-code'\)/.test(code))
@@ -25,6 +26,8 @@ function makeDom () {
 <div id="app">
   <p>使用 <code id="inline1">npm install</code> 安装依赖。</p>
   <p>另一个 <code id="inline2">const x = 1</code> 示例。</p>
+  <!-- 回合错误行里的错误码 code：不应被行内规则命中 -->
+  <div role="status"><code id="error-code" class="LOmM4q_turnErrorCode">RATE_LIMIT</code></div>
   <!-- 代码块：里面的 code 不应被行内规则命中 -->
   <div data-shino-code-block data-shino-glass>
     <div><div data-code-block-banner>js</div></div>
@@ -84,10 +87,12 @@ loadPlugin()
 const i1 = d.getElementById('inline1')
 const i2 = d.getElementById('inline2')
 const bc = d.getElementById('block-code')
+const ec = d.getElementById('error-code')
 check('inline1 has glass', i1.getAttribute('data-shino-glass') !== null)
 check('inline2 has glass', i2.getAttribute('data-shino-glass') !== null)
 check('inline1 has mark', i1.getAttribute('data-shino-inline-code') !== null)
 check('block code NOT inline-glassed', bc.getAttribute('data-shino-inline-code') === null)
+check('turn error code NOT inline-glassed', ec.getAttribute('data-shino-inline-code') === null && ec.getAttribute('data-shino-glass') === null)
 
 // 重载
 loadPlugin()
