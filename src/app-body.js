@@ -1671,8 +1671,10 @@ function WebChatPage(props) {
       webview.setAttribute('src', 'about:blank#' + reservation.lease);
       webview.setAttribute('aria-label', t('webChatTitle'));
       Object.assign(webview.style, {
+        // Electron webview 内部用 iframe 承载 guest；必须保留默认的
+        // display:flex，否则内部 iframe 拿不到高度（改成 block 会只显示半高）。
         position: 'absolute', inset: '0', width: '100%', height: '100%',
-        minWidth: '0', minHeight: '0', border: '0', display: 'block',
+        flex: '1 1 auto', minWidth: '0', minHeight: '0', border: '0', display: 'flex',
         background: 'var(--dsw-alias-bg-layer-1)',
       });
 
@@ -1710,7 +1712,7 @@ function WebChatPage(props) {
       ref: hostRef,
       style: {
         position: 'absolute', inset: 0, width: '100%', height: '100%',
-        display: 'block', background: 'var(--dsw-alias-bg-layer-1)',
+        display: 'flex', flexDirection: 'column', background: 'var(--dsw-alias-bg-layer-1)',
       },
     }));
 }

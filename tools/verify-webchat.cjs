@@ -20,6 +20,8 @@ check('sidebar label thunk', code.includes("label: () => webChatT('webChatNav')"
 check('no title bar button', !code.includes('webChatBack)'))
 check('webview via createElement', code.includes("document.createElement('webview')"))
 check('webview absolute inset 0', code.includes("position: 'absolute', inset: '0', width: '100%', height: '100%'"))
+check('webview keeps display flex (internal iframe fills)', code.includes("flex: '1 1 auto', minWidth: '0', minHeight: '0', border: '0', display: 'flex'"))
+check('webview not display block', !code.includes("border: '0', display: 'block'"))
 check('root absolute inset 0', code.includes("position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: 0, overflow: 'hidden'"))
 check('main panel positioning css', code.includes('[data-global-panel]{position:relative !important;}'))
 check('lease src form', code.includes("'about:blank#' + reservation.lease"))
