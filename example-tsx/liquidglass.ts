@@ -86,7 +86,7 @@ export const LIQUID_GLASS_PARAM_BOUNDS: Record<keyof LiquidGlassNumberParams, { 
   thickness: { min: 0, max: 20 },
   // 设置面板滑杆量程；小于 1 让折射带更宽，大于 1 更集中在边缘。
   // 只限制设置面板（以及全局值），data-glass-gamma 单元素覆盖不受上限约束，可传更大的值。
-  gamma: { min: 1, max: 3 },
+  gamma: { min: 1, max: 20 },
 };
 // 折射面距离按单位给的量程与步长：px 直接是像素，% 是元素短边的百分比（50% = 延伸到中心）。
 export const LIQUID_GLASS_LENGTH_BOUNDS: Record<LiquidGlassLengthUnit, { min: number; max: number; step: number }> = {

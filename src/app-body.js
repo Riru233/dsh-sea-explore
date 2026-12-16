@@ -199,6 +199,27 @@ header[data-window-drag]:has(> [data-conversation-header-leading])[data-shino-gl
   background: transparent !important;
 }
 
+/* AI 工作时输入框卡片的蓝色呼吸光。宿主用 [data-streaming] 标记正在流式输出的
+   助手消息，用 [data-session-panel-toggle][data-running] 标记仍有工作在跑；
+   GlassDriver 把任一状态同步成 body 上的类，这里只按类切换动画。 */
+body.dsh-sea-explore-ai-working [data-composer-card][data-shino-card] {
+  animation: dsh-sea-explore-ai-breathe 1.8s ease-in-out infinite;
+}
+@keyframes dsh-sea-explore-ai-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.28), 0 0 10px 2px rgba(59, 130, 246, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.75), 0 0 24px 6px rgba(59, 130, 246, 0.42);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.dsh-sea-explore-ai-working [data-composer-card][data-shino-card] {
+    animation: none !important;
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.6), 0 0 18px 4px rgba(59, 130, 246, 0.3) !important;
+  }
+}
+
 /* 输入框的滤镜层：铺满卡片，压在卡片的最底层。 */
 [data-shino-card-filter] {
   position: absolute;
@@ -803,6 +824,21 @@ function StyleTags() {
     h('style', { 'data-dsh-sea-explore': 'menu' }, MENU_GLASS_CSS));
 }
 
+/* ------------------------------------------------ AI 工作状态的呼吸光同步 */
+const AI_WORKING_CLASS = 'dsh-sea-explore-ai-working';
+// 宿主稳定属性：助手消息正在流式输出 / 会话面板里仍有工作运行。
+const AI_WORKING_SELECTOR = '[data-streaming], [data-session-panel-toggle][data-running]';
+
+/** 把宿主的工作状态折叠成 body 上的一个类名，CSS 只按类名切换动画。 */
+function syncAiWorkingGlow() {
+  if (typeof document === 'undefined' || document.body === null) return;
+  let working = false;
+  try {
+    working = document.querySelector(AI_WORKING_SELECTOR) !== null;
+  } catch (error) { working = false; }
+  document.body.classList.toggle(AI_WORKING_CLASS, working);
+}
+
 /**
  * 挂玻璃的驱动组件：坐在 root 级 shell.overlay 槽位里，每次 commit 后用
  * useLayoutEffect 补齐新冒出来的表面；再挂一个 MutationObserver 兜住
@@ -815,6 +851,9 @@ function GlassDriver() {
   React.useLayoutEffect(() => {
     paintGlass(document);
     installGlassEffectsOnce();
+    syncAiWorkingGlow();
+    const ownerToken = {};
+    if (typeof window !== 'undefined') window.__dshSeaExploreAiOwner = ownerToken;
     // 按压缩放（data-glass）：带 data-glass 的控件按下缩到 0.9、松手回弹（引擎内幂等）。
     try { LG.installGlassPress(); } catch (error) { /* 环境不支持 WAAPI 时忽略 */ }
 
@@ -826,12 +865,21 @@ function GlassDriver() {
       requestAnimationFrame(() => {
         queued = false;
         paintGlass(document);
+        syncAiWorkingGlow();
       });
     };
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
+    // 流式输出开始/结束时宿主增删的是属性，需要一并监听，否则呼吸光会卡住。
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-streaming', 'data-running'],
+    });
     return () => {
       observer.disconnect();
+      if (typeof window !== 'undefined' && window.__dshSeaExploreAiOwner !== ownerToken) return;
+      if (document.body !== null) document.body.classList.remove(AI_WORKING_CLASS);
     };
   }, []);
 

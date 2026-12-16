@@ -109,7 +109,7 @@ var __ShinoLiquidGlass = (() => {
     thickness: { min: 0, max: 20 },
     // 设置面板滑杆量程；小于 1 让折射带更宽，大于 1 更集中在边缘。
     // 只限制设置面板（以及全局值），data-glass-gamma 单元素覆盖不受上限约束，可传更大的值。
-    gamma: { min: 1, max: 3 }
+    gamma: { min: 1, max: 80 }
   };
   var LIQUID_GLASS_LENGTH_BOUNDS = {
     px: { min: 0, max: 300, step: 2 },
