@@ -1632,8 +1632,24 @@ function WebChatPage(props) {
 
   React.useEffect(() => {
     const host = hostRef.current;
+    if (host === null) return undefined;
+
+    // 主面板槽容器 [data-global-panel] 默认是静态定位，absolute 的 webview
+    // 会相对更外层定位而被 flex 裁成半高。本页挂载期间把它设为定位上下文，
+    // 卸载即移除，不影响其它面板。
+    const cssId = 'dsh-sea-explore-webchat-css';
+    let style = document.getElementById(cssId);
+    if (style === null) {
+      style = document.createElement('style');
+      style.id = cssId;
+      style.textContent = '[data-global-panel]{position:relative !important;}';
+      (document.head || document.documentElement).appendChild(style);
+    }
+
     const bridge = webChatBrowserBridge();
-    if (host === null || bridge === undefined || typeof bridge.acquire !== 'function') return undefined;
+    if (bridge === undefined || typeof bridge.acquire !== 'function') {
+      return () => { style.remove(); };
+    }
 
     let disposed = false;
     let reservation;
@@ -1679,13 +1695,14 @@ function WebChatPage(props) {
       if (reservation !== undefined && typeof bridge.release === 'function') {
         try { bridge.release(reservation.lease); } catch (error) { /* 忽略 */ }
       }
+      style.remove();
     };
   }, [t]);
 
-  // 没有标题栏：根容器与宿主槽都撑满主面板，webview 绝对定位铺满整个区域。
+  // 没有标题栏：根容器绝对定位铺满 [data-global-panel]，webview 再铺满根容器。
   return h('div', {
     style: {
-      position: 'relative', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden',
+      position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: 0, overflow: 'hidden',
       background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)',
     },
   },

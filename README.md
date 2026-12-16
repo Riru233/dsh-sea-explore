@@ -31,8 +31,10 @@ no status line.
   `chat.deepseek.com` in the main column through a host-approved Electron
   `<webview>` guest (lease acquired via `dshDesktop.browser`), so login works
   inside DSH and persists. The webview is absolutely positioned to fill the
-  whole main panel — no title bar, no half-height page. The standalone created
-  plugin is disabled; this is now part of the bundle.
+  whole main panel — no title bar, no half-height page; while the page is
+  mounted it marks `[data-global-panel]` as the positioning context so
+  `inset: 0` resolves against the main panel instead of the window. The
+  standalone created plugin is disabled; this is now part of the bundle.
 - **AI-working breathing glow** on the composer card: as soon as the host marks
   the turn as executing — `[data-sending]` on the composer button, streaming
   output, session-level work (`[data-session-panel-toggle][data-running]`), or
