@@ -2025,6 +2025,9 @@ window.__ModuleLoader__.load({
           bgErrorType: '请选择图片文件。',
           bgErrorSize: '图片过大，请选择更小的图片，或使用图片链接。',
           bgErrorRead: '读取图片失败，请重试。',
+          webChatNav: '网页对话',
+          webChatTitle: 'DeepSeek 网页对话',
+          webChatBack: '返回对话',
         },
         en: {
           liquidGlass: 'Liquid glass',
@@ -2071,6 +2074,9 @@ window.__ModuleLoader__.load({
           bgErrorType: 'Please choose an image file.',
           bgErrorSize: 'The image is too large; choose a smaller one or use an image URL.',
           bgErrorRead: 'Could not read the image; please try again.',
+          webChatNav: 'Web chat',
+          webChatTitle: 'DeepSeek web chat',
+          webChatBack: 'Back to conversation',
         },
       };
 
@@ -2611,6 +2617,132 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M3 17.5 8.5 12l3.5 3.5 3-3L21 18' }));
       }
 
+      /* ------------------------------------------------ 主面板：DeepSeek 网页对话 */
+      /*
+       * 从首页侧边栏进入的全局页面，右侧承载 chat.deepseek.com。
+       * 宿主主进程对所有 <webview> 强制校验 will-attach-webview：只有 src 为
+       * "about:blank#<lease>" 且 partition 与官方 IPC 分配的 lease 一致才放行，
+       * 否则停在 about:blank；直接 src=https://… 或被 iframe 的 CSP 挡掉都会白屏。
+       * 所以这里复刻宿主 sidebar browser 的做法：先 window.dshDesktop.browser.acquire()
+       * 拿租约，再用 document.createElement 建 webview，dom-ready 后 loadURL。
+       */
+      const WEB_CHAT_PANEL_ID = 'dsh-sea-explore-web-chat';
+      const WEB_CHAT_URL = 'https://chat.deepseek.com/';
+      const WEB_CHAT_WORKSPACE = 'dsh-sea-explore-web-chat';
+
+      /** Desktop preload 暴露的浏览器租约桥（web 平台缺席时返回 undefined）。 */
+      function webChatBrowserBridge() {
+        const desktop = typeof window !== 'undefined' ? window.dshDesktop : undefined;
+        return desktop && desktop.browser ? desktop.browser : undefined;
+      }
+
+      /** 侧边栏图标：带三点的对话气泡，跟随 currentColor。 */
+      function WebChatPanelIcon(props) {
+        const React = require('react');
+        const h = React.createElement;
+        const size = props && typeof props.size === 'number' && props.size > 0 ? props.size : 18;
+        return h('svg', {
+          viewBox: '0 0 24 24', width: size, height: size, fill: 'none',
+          stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
+          'stroke-linejoin': 'round', 'aria-hidden': true, style: { display: 'block' },
+        },
+          h('path', { d: 'M20 11.5a7.8 7.8 0 0 1-7.8 7.8 9 9 0 0 1-3.3-.6L4 20l1.4-4.6A7.8 7.8 0 1 1 20 11.5Z' }),
+          h('circle', { cx: 9, cy: 11.4, r: 0.95, fill: 'currentColor', stroke: 'none' }),
+          h('circle', { cx: 12, cy: 11.4, r: 0.95, fill: 'currentColor', stroke: 'none' }),
+          h('circle', { cx: 15, cy: 11.4, r: 0.95, fill: 'currentColor', stroke: 'none' }));
+      }
+
+      /** 网页对话主面板：带返回按钮的容器 + 租约化的 webview。 */
+      function WebChatPage(props) {
+        const React = require('react');
+        const h = React.createElement;
+        const t = props && typeof props.t === 'function' ? props.t : (key) => key;
+        const back = props && typeof props.back === 'function' ? props.back : () => {};
+        const hostRef = React.useRef(null);
+
+        React.useEffect(() => {
+          const host = hostRef.current;
+          const bridge = webChatBrowserBridge();
+          if (host === null || bridge === undefined || typeof bridge.acquire !== 'function') return undefined;
+
+          let disposed = false;
+          let reservation;
+          let webview;
+          let onReady;
+
+          bridge.acquire(WEB_CHAT_WORKSPACE).then((result) => {
+            if (!result || !result.lease || !result.partition) return;
+            if (disposed) {
+              try { bridge.release(result.lease); } catch (error) { /* 已卸载 */ }
+              return;
+            }
+            reservation = result;
+
+            webview = document.createElement('webview');
+            webview.setAttribute('name', reservation.lease);
+            webview.setAttribute('partition', reservation.partition);
+            webview.setAttribute('allowpopups', '');
+            webview.setAttribute('src', 'about:blank#' + reservation.lease);
+            webview.setAttribute('aria-label', t('webChatTitle'));
+            Object.assign(webview.style, {
+              flex: '1 1 auto', width: '100%', minWidth: '0',
+              height: '100%', minHeight: '0', border: '0', display: 'block',
+              background: 'var(--dsw-alias-bg-layer-1)',
+            });
+
+            onReady = () => {
+              if (disposed || webview === undefined || typeof webview.loadURL !== 'function') return;
+              webview.removeEventListener('dom-ready', onReady);
+              try { webview.loadURL(WEB_CHAT_URL).catch(() => {}); } catch (error) { /* 忽略 */ }
+            };
+            webview.addEventListener('dom-ready', onReady);
+            host.appendChild(webview);
+          }).catch(() => { /* acquire 失败时保持空容器 */ });
+
+          return () => {
+            disposed = true;
+            if (webview !== undefined) {
+              if (onReady !== undefined) webview.removeEventListener('dom-ready', onReady);
+              webview.remove();
+              webview = undefined;
+            }
+            if (reservation !== undefined && typeof bridge.release === 'function') {
+              try { bridge.release(reservation.lease); } catch (error) { /* 忽略 */ }
+            }
+          };
+        }, [t]);
+
+        const backButtonStyle = {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 26, height: 26, padding: 0,
+          border: '0.5px solid var(--dsw-alias-border-l1)', borderRadius: 6,
+          background: 'transparent', color: 'var(--dsw-alias-label-primary)',
+          cursor: 'pointer', fontSize: 17, lineHeight: 1,
+        };
+        return h('div', {
+          style: {
+            display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0,
+            background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)',
+          },
+        },
+          h('div', {
+            style: {
+              display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto', minHeight: 44,
+              padding: '0 14px', borderBottom: '0.5px solid var(--dsw-alias-border-l1)',
+              background: 'var(--dsw-alias-bg-layer-1)', fontSize: 13, fontWeight: 600,
+            },
+          },
+            h('button', {
+              type: 'button', onClick: back, title: t('webChatBack'),
+              'aria-label': t('webChatBack'), style: backButtonStyle,
+            }, '\u2039'),
+            h('span', null, t('webChatTitle'))),
+          h('div', {
+            ref: hostRef,
+            style: { flex: '1 1 auto', width: '100%', minHeight: 0, display: 'flex', background: 'var(--dsw-alias-bg-layer-1)' },
+          }));
+      }
+
       /* ---------------------------------------------------------------- 注册 */
 
       return {
@@ -2722,6 +2854,26 @@ window.__ModuleLoader__.load({
               }
             };
           }, 'dsh-sea-explore-background-layer');
+
+          // 主面板「网页对话」：侧边栏入口 + 右侧 webview 页面。
+          // t 跟随应用内语言切换；locale 缺席时用内置字典兜底。
+          const webChatT = sectionLabel;
+          const webChatBack = () => {
+            const layout = ctx.get('layout');
+            if (layout !== undefined && typeof layout.selectPanel === 'function') layout.selectPanel(null);
+          };
+          ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+            name: 'main',
+            key: WEB_CHAT_PANEL_ID,
+            inject: () => ({ t: webChatT, back: webChatBack }),
+          }, WebChatPage)), 'dsh-sea-explore-web-chat-page');
+
+          ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+            name: 'sidebar.panellist',
+            id: WEB_CHAT_PANEL_ID,
+            order: 71,
+            label: () => webChatT('webChatNav'),
+          }, WebChatPanelIcon)), 'dsh-sea-explore-web-chat-entry');
 
           // 背景图片设置页与它的导航图标（与液态玻璃页共用同一个 locale 命名空间）。
           ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
